@@ -92,3 +92,10 @@ def snapshot(run,prev,digest,rev):
     assert prev=='audit'
     root,out,c,chain=advance(run,prev,digest,'snapshot',rev)
     return seal(out,rev,dict(chain=chain,**fetch(root/prev,out,c)))
+
+@app.function(**dict(opts,memory=(16384,16384)))
+def prepare(run,prev,digest,rev):
+    from sdjepa.world_data import prepare as assemble
+    assert prev.startswith('snapshot-')
+    root,out,c,chain=advance(run,prev,digest,'prepare',rev)
+    return seal(out,rev,dict(chain=chain,**assemble(base,root/prev,out,c)))
