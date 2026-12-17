@@ -1,0 +1,3 @@
+# Post hoc influence check
+
+After observing the large 100 m one-sided error and the discrepancy between site and project weighting, evaluate the sensitivity to each of the sampled projects. For all nine published strata and every method, report the largest single project share of squared error and the range of RMSE when each project is omitted in turn from the arithmetic. For paired comparisons omit the same project for both methods. Retain every project in the reported result. Use the existing predictions, with no model selection, retraining, new thresholds or inspection of the reserve. Verify the original RMSEs before releasing the table. Report only aggregate influence, with no site or project identifiers.

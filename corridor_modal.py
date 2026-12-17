@@ -170,3 +170,19 @@ def verify(run,previous,digest,rev):
         assert z.testzip() is None
         assert not any(f.endswith(('.npz','.pt','.gz','queries.csv','sites.csv','masks.csv')) for f in z.namelist())
     return dict(files=count,manifests=5,export=score_doc['summary']['export'])
+
+
+@app.function(**opts)
+def diagnose(run,previous,digest,rev):
+    from sdjepa.corridor_diagnostics import diagnostics
+    if not re.fullmatch('score-[a-f0-9]{10}',previous):
+        raise ValueError('Score receipt required')
+    root=path(run)
+    stages=load(root/previous,digest)['summary']['stages']
+    for folder,h in stages.items():
+        load(root/folder,h)
+    out=root/('diagnose-'+rev[:10])
+    out.mkdir()
+    tests(out)
+    rows=diagnostics(root,root/previous,stages,out)
+    return seal(out,rev,dict(score=digest,rows=rows,posthoc=True))
