@@ -174,7 +174,17 @@ function choose(){
  $('layers').innerHTML=codes.size?'Source layers '+Object.keys(colors).filter(k=>codes.has(k)).map(k=>'<span><i style="background:'+colors[k]+'"></i>'+k+'</span>').join(''):'';
  angle=-.43;tilt=.47;draw()
 }
-cases.forEach((r,i)=>$('case').add(new Option(r.label+' · '+(r.sides===2?'Two sides':'One side'),i)));
+cases.sort((a,b)=>a.label.localeCompare(b.label));
+for(const [role,title] of [['dev','South Korea · Development'],['external','Norway · Transfer']]){
+ const group=document.createElement('optgroup');group.label=title;
+ cases.forEach((r,i)=>{if(r.role===role)group.append(new Option(r.label+' · '+(r.sides===2?'Two sides':'One side'),i))});
+ $('case').append(group);
+}
+function fromLink(){
+ const requested=cases.findIndex(r=>r.label===location.hash.slice(1));
+ $('case').value=String(Math.max(0,requested));choose();
+}
+window.addEventListener('hashchange',fromLink);
 $('case').onchange=choose;
 $('method').onchange=draw;$('point').onchange=()=>{focus=hs.find(a=>a.id===$('point').value);draw()};
 $('before').onclick=()=>{level=0;draw()};$('after').onclick=()=>{level=1;draw()};
@@ -194,5 +204,5 @@ for(let k of ['scene','plan','cross']){
 $('scene').onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();angle+=e.key==='ArrowLeft'?-.13:e.key==='ArrowRight'?.13:0;tilt=clamp(tilt+(e.key==='ArrowUp'?.09:e.key==='ArrowDown'?-.09:0),.1,1.42);scene()}};
 function save(k){let a=document.createElement('a');a.download=rec.label+'-'+$('method').value+'-'+(level?'after':'before')+'-'+k+'.png';a.href=$(k).toDataURL();a.click()}
 $('save').onclick=()=>save('scene');$('sectionSave').onclick=()=>save('cross');
-window.addEventListener('resize',draw);choose()
+window.addEventListener('resize',draw);fromLink()
 </script></body></html>
