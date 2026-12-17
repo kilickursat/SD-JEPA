@@ -99,3 +99,23 @@ def prepare(run,prev,digest,rev):
     assert prev.startswith('snapshot-')
     root,out,c,chain=advance(run,prev,digest,'prepare',rev)
     return seal(out,rev,dict(chain=chain,**assemble(base,root/prev,out,c)))
+
+def stagepath(root,chain,key):
+    return root/next(k for k in chain if k.startswith(key+'-'))
+
+@app.function(**opts)
+def check(run,prev,digest,rev):
+    from sdjepa.world import tune
+    assert prev.startswith('prepare-')
+    root,out,c,chain=advance(run,prev,digest,'check',rev)
+    tests(out)
+    return seal(out,rev,dict(chain=chain,choices=tune(root/prev,out)))
+
+@app.function(**dict(opts,timeout=1800,memory=(12288,12288)),gpu='L40S')
+def fit(run,prev,digest,rev):
+    from sdjepa.world import fit as train
+    import torch
+    assert prev=='check-'+rev[:10]
+    root,out,c,chain=advance(run,prev,digest,'fit',rev)
+    info=train(stagepath(root,chain,'prepare'),root/prev,out,c,volume.commit,'cuda')
+    return seal(out,rev,dict(chain=chain,device=torch.cuda.get_device_name(),torch=str(torch.__version__),**info))
