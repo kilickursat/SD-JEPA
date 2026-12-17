@@ -69,15 +69,21 @@ def attach(cases,root,render,out):
         code=num(r,'GEOL')
         a.update(ground=num(r,'ELES'),dem=num(r,'ELEV'),slope=num(r,'SLPE'),geology=GEOL[int(code)] if code and 1<=code<=14 else 'Unknown')
     uscs={}
+    descriptions={}
     for r in rows('layer'):
         if r['LRE']!='O':continue
         code=r['USCS'].strip()
         if not re.fullmatch(r'[a-zA-Z0-9. /(),+-]{1,25}',code) or code in ('-999','-','NA','N/A','NULL'):code=''
+        desc=' '.join(r['LDEC'].split())
+        if desc in ('-999','-','NA','N/A','NULL') or '@' in desc or re.search(r'\d{3}[- ]?\d{3,4}[- ]?\d{4}',desc):desc=''
+        descriptions[r['STID'],round(float(r['LTOP']),2),round(float(r['LBOT']),2),r['LTYP']]=desc[:400]
         uscs[r['STID'],round(float(r['LTOP']),2),round(float(r['LBOT']),2),r['LTYP']]=code
     for key,a in ids.items():
+        a['descriptions']=[descriptions[key,u,v,c] for u,v,c in a['layers']]
         a['uscs']=[uscs[key,u,v,c] for u,v,c in a['layers']]
     meta=dict(sites=y['files']['sites.csv'],geometry=pm['files']['dev.npz'],korean_holes=len(ids),
               layer_intervals=sum(len(a['layers']) for a in ids.values()),
+              descriptions=sum(bool(v) for a in ids.values() for v in a['descriptions']),
               classified=sum(bool(v) for a in ids.values() for v in a['uscs']),
               source={k:v for k,v in schema['sha256'].items() if 'site' in k or 'layer' in k},
               **{key:sum(a[key] is not None for a in ids.values()) for key in ['ground','dem','slope']})

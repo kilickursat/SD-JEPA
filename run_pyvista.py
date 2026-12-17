@@ -17,6 +17,7 @@ image=(modal.Image.debian_slim(python_version='3.11')
                     'nest_asyncio==1.6.0','trame','trame-vtk','trame-vuetify','trame-client')
        .add_local_file('sdjepa/world_pyvista.py','/root/world_pyvista.py')
        .add_local_file('sdjepa/world_terrain.py','/root/world_terrain.py')
+       .add_local_file('sdjepa/world_strata.py','/root/world_strata.py')
        .add_local_file('configs/schema.json','/root/schema.json')
        .add_local_file('paper/atlas/viewer.html','/root/viewer.html'))
 
@@ -60,7 +61,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     assert modal.Workspace.from_context().hydrate().name=='qwen35-9b'
     assert modal.Environment.from_context().hydrate().name=='main'
-    paths=['run_pyvista.py','sdjepa/world_pyvista.py','sdjepa/world_terrain.py','configs/schema.json','paper/atlas/viewer.html']
+    paths=['run_pyvista.py','sdjepa/world_pyvista.py','sdjepa/world_terrain.py','sdjepa/world_strata.py','configs/schema.json','paper/atlas/viewer.html']
     assert not subprocess.check_output(['git','status','--porcelain','--',*paths])
     rev=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
     with modal.enable_output(),app.run(environment_name='main'):

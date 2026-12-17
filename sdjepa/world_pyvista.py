@@ -182,6 +182,7 @@ def render(case,palette,out,interactive):
 
 def build(atlas,template,out,root,manifest):
     from world_terrain import attach,sheet
+    from world_strata import records
     cases,palette,c,p=extract(atlas.read_text())
     attach(cases,root,manifest,out)
     c=json.dumps(cases,separators=(',',':'),ensure_ascii=True,allow_nan=False).replace('<','\\u003c')
@@ -190,8 +191,10 @@ def build(atlas,template,out,root,manifest):
     (out/'atlas.html').write_text(revised)
     rows=[]
     for case in sorted(cases,key=lambda a:a['label']):
-        if case["role"]=="dev":sheet(case,palette,out)
+        if case["role"]=="dev":
+            sheet(case,palette,out)
+            records(case,palette,out)
         rows.append(render(case,palette,out,case['label'].endswith('-01')))
         print('Checked',rows[-1]['case'],flush=True)
     (out/'scenes.json').write_text(json.dumps(rows,indent=2))
-    return dict(scenes=len(rows),interactive=2,version=pv.__version__)
+    return dict(scenes=len(rows),interactive=3,version=pv.__version__)
