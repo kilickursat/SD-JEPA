@@ -8,7 +8,7 @@ def git(*args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('stage',choices=['prepare','baselines','fit','score','verify'])
+    parser.add_argument('stage',choices=['prepare','baselines','check_fit','fit','score','verify'])
     parser.add_argument('--run')
     parser.add_argument('--digest')
     args=parser.parse_args()

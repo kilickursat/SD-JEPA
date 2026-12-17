@@ -81,3 +81,45 @@ def baselines(name,digest,rev):
     save_json(root/'baselines.json',dict(revision=rev,results=results,tests=r.stdout))
     volume.commit()
     return 'Conventional jobs completed'
+
+neural_opts=dict(opts,image=opts['image'].add_local_file(src/'tests/test_cv_neural.py','/root/tests/test_cv_neural.py'))
+
+@app.function(**neural_opts)
+def check_fit(name,digest,rev):
+    import subprocess
+    from sdjepa.data import save_json
+    root=path(name)
+    frozen(root,digest)
+    r=subprocess.run([sys.executable,'-m','pytest','-q','/root/tests'],cwd='/root',capture_output=True,text=True)
+    print(r.stdout,r.stderr,flush=True);r.check_returncode()
+    save_json(root/f'tests-{rev}.json',dict(revision=rev,stdout=r.stdout))
+    volume.commit()
+    return r.stdout
+
+@app.function(**dict(neural_opts,timeout=7200,memory=(12288,12288)),gpu='L40S')
+def fit(name,digest,rev):
+    import torch
+    from sdjepa.cv_neural import run
+    from sdjepa.data import save_json,checksum
+    t0=time.monotonic()
+    root=path(name)
+    doc,c=frozen(root,digest)
+    device=torch.cuda.get_device_name()
+    if 'L40S' not in device or torch.cuda.device_count()!=1: raise RuntimeError('Wrong accelerator')
+    if not (root/f'tests-{rev}.json').exists() or (root/'gpu.json').exists(): raise ValueError('Check stage order')
+    previous=json.loads((root/'baselines.json').read_text())
+    assert len(previous['results'])==c['folds']
+    results=[]
+    for m in doc['folds']:
+        folder=root/f"fold{m['fold']}"
+        if checksum(folder/'conventional.npz','sha256')!=previous['results'][m['fold']]['sha256']:
+            raise ValueError('Baseline changed')
+        if (folder/'neural').exists(): raise FileExistsError(folder)
+        res=run(folder,c,m,volume.commit)
+        results.append(res)
+        print('Trained',res,flush=True)
+    final=dict(revision=rev,device=device,torch=str(torch.__version__),cuda=torch.version.cuda,
+               elapsed_s=time.monotonic()-t0,results=results,finished=datetime.now(timezone.utc).isoformat())
+    save_json(root/'gpu.json',final)
+    volume.commit()
+    return final
