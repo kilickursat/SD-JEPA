@@ -1,0 +1,9 @@
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\bibitem{shepard} D. Shepard. A two-dimensional interpolation function for irregularly-spaced data. \emph{Proc. 23rd ACM National Conference}, 517--524 (1968). \href{https://doi.org/10.1145/800186.810616}{doi:10.1145/800186.810616}.
+\bibitem{cressie} N. A. C. Cressie. \emph{Statistics for Spatial Data}. Wiley (1993). \href{https://doi.org/10.1002/9781119115151}{doi:10.1002/9781119115151}.
+\bibitem{assran} M. Assran et al. Self-supervised learning from images with a joint-embedding predictive architecture (2023). \href{https://arxiv.org/abs/2301.08243}{arXiv:2301.08243}.
+\bibitem{choi} Choi et al. A curated geotechnical database from over 220,000 boring logs including VS, SPT-N, stratigraphy, and geologic and topographic attributes for South Korea. \emph{Scientific Data} 13, 1800 (2026). \href{https://doi.org/10.1038/s41597-026-07719-w}{doi:10.1038/s41597-026-07719-w}.
+\bibitem{data} Choi, Heo, Ahn, Park, Jang and Kwak. KoreaGeoTechDB v1.0. Zenodo (2026). \href{https://doi.org/10.5281/zenodo.19777659}{doi:10.5281/zenodo.19777659}.
+\bibitem{roberts} D. R. Roberts et al. Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. \emph{Ecography} (2017). \href{https://doi.org/10.1111/ecog.02881}{doi:10.1111/ecog.02881}.
+\end{thebibliography}
