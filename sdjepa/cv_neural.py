@@ -14,11 +14,11 @@ from .data import checksum, save_json
 CORRIDOR_MODES=MODES+['bedrock_'+name for name in MODES]
 
 
-def initialize(seeds,h,device):
+def initialize(seeds,h,device,n=6):
     states=[]
     for seed in seeds:
         torch.manual_seed(seed)
-        single=SDJEPA(h=h).state_dict()
+        single=SDJEPA(n=n,h=h).state_dict()
         states.extend([single]*len(MODES))
     weights={k:torch.stack([s[k] for s in states]).to(device).requires_grad_(not k.startswith('target.'))
              for k in states[0]}

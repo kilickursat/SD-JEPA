@@ -83,7 +83,7 @@ def audit(run,c,rev):
 
 def continue_study(run,prev,digest,rev,name):
     root=path(run)
-    expected={'develop':'audit','fit':'develop','review':'fit','freeze':'review','evaluate':'freeze'}[name]
+    expected={'develop':'audit','check':'develop','fit':'check','review':'fit','freeze':'review','evaluate':'freeze'}[name]
     if prev!=expected:
         raise ValueError('Stage out of order')
     meta=load(root/prev,digest)
@@ -114,3 +114,28 @@ def develop(run,prev,digest,rev):
         grids.extend(rows)
     pd.DataFrame(grids).to_csv(out/'profile_grid.csv',index=False)
     return seal(out,rev,dict(chain=chain,counts=data))
+
+
+@app.function(**opts)
+def check(run,prev,digest,rev):
+    root,out,c,chain=continue_study(run,prev,digest,rev,'check')
+    tests(out)
+    return seal(out,rev,dict(chain=chain))
+
+
+@app.function(**dict(opts,memory=(16384,16384),timeout=1200),gpu='L40S')
+def fit(run,prev,digest,rev):
+    from sdjepa.profile_models import train,Profiles,load_arrays
+    import torch
+    start=time.monotonic()
+    root,out,c,chain=continue_study(run,prev,digest,rev,'fit')
+    assert json.loads((root/prev/'manifest.json').read_text())['revision']==rev
+    assert torch.cuda.device_count()==1 and 'L40S' in torch.cuda.get_device_name(0)
+    info=json.loads((root/'develop/profile_info.json').read_text())
+    result=[]
+    for name in ['layer','spt']:
+        data=Profiles(load_arrays(root/'develop',name),name,info,'cuda')
+        result.append(train(data,c,out/name,volume.commit))
+        del data
+    return seal(out,rev,dict(chain=chain,device=torch.cuda.get_device_name(0),
+                torch=str(torch.__version__),tasks=result,elapsed=time.monotonic()-start))

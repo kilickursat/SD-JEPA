@@ -12,7 +12,7 @@ def git(*args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('stage',choices=['audit','develop','fit','review','freeze','evaluate','verify'])
+    parser.add_argument('stage',choices=['audit','develop','check','fit','review','freeze','evaluate','verify'])
     parser.add_argument('--run')
     parser.add_argument('--previous')
     parser.add_argument('--digest')
