@@ -1,7 +1,9 @@
 # SD-JEPA | Modal-first research implementation
 
 **Publication target** · [arXiv preprint](docs/JOURNAL_PLAN.md)
-**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. See [the exploratory pilot report](docs/pilot/RUN_REPORT.md) for the L40S experiment. The [Phase 3 report](docs/phase3/RUN_REPORT.md) covers five spatial folds, five seeds and the coordinate-only corridor audit. SD-JEPA beat IDW and selected kriging on observed bedrock depth across all five development folds. The supervised spatial control had slightly lower pooled RMSE. The reserve remains unscored.
+**Latest results** · [Virtual corridor report](docs/phase4/RUN_REPORT.md) · [LaTeX manuscript materials](paper/README.md)
+
+SD-JEPA scored 5.401 m RMSE on 678 two-sided virtual corridor sites. Its advantage over IDW and kriging remains uncertain, and one-sided predictions exposed large errors. The [earlier geographic study](docs/phase3/RUN_REPORT.md) used different masks and cohorts. The prospective reserve remains unscored. Historical gates include the [synthetic smoke](RUN_REPORT.md), [data audit](docs/audit/RUN_REPORT.md) and [real-data pilot](docs/pilot/RUN_REPORT.md).
 
 ## Objective
 
@@ -91,6 +93,10 @@ python run_phase3.py verify --run "$RUN" --digest "$ARTIFACTS"
 
 `foldN/neural/best.pt` stores one stack of independently selected states. Use `keys` to map the leading dimension to (seed, mode). Slice every tensor of `weights` at the matching index and load into the corresponding pilot SDJEPA class. Disable spatial attention for the no-distance variants. The current checkpoint is replaced every epoch within a job. Existing completed fold directories are protected from retraining. Restoring a partially interrupted training stage automatically is not supported.
 
+### Phase 4 · Project-disjoint virtual corridors
+
+See the [frozen design](docs/phase4/PLAN.md), [results](docs/phase4/RUN_REPORT.md), [supplemental check](docs/phase4/DIAGNOSTIC.md) and [reproduction instructions](docs/phase4/REPRODUCE.md). This study uses the Phase 3 development partition and original coordinate-derived lines. It reads the private parent manifest, keeps fixed interval masks, records each stage under a separate revision, and joins saved predictions to hidden depths during scoring. The preprint source is in `paper/corridor`.
+
 ## Persistent storage
 
 Volume: `sd-jepa-geodata-ai-data`; mount `/vol`; base `/vol/sdjepa`.
@@ -126,6 +132,8 @@ Data stay in Modal Volume; raw files never need to pass through the controller. 
 - Modal CPU/GPU jobs, checkpoint and result persistence, plot generation.
 - Five-fold spatial development validation, five neural training seeds, 10 km paired block intervals and a label-blind virtual corridor feasibility audit.
 
+- Project-disjoint virtual corridor prediction, multivariate co-kriging, matched neural controls and project influence analysis.
+
 ## What must be completed for submission
 
-See [the research protocol](docs/RESEARCH_PROTOCOL.md) and [arXiv plan](docs/JOURNAL_PLAN.md). Remaining work includes a contiguous corridor prediction experiment with nonoverlapping masks, multivariate controls, compute-matched ablations, layer and depth-specific SPT harmonization, indicator kriging for lithology, calibrated uncertainty, final protocol freeze, independent evaluation and publication checks. Real tunnel and deep hard-rock applications require independent evidence. The reserve is only a candidate pool. No final test has been conducted.
+See [the research protocol](docs/RESEARCH_PROTOCOL.md) and [arXiv plan](docs/JOURNAL_PLAN.md). Remaining work includes an audit of influential one-sided errors, explicit compute and label-efficiency analysis, layer and depth-specific SPT harmonization, indicator kriging for lithology, calibrated uncertainty, final protocol freeze, independent evaluation and publication checks. Real tunnel and deep hard-rock applications require independent evidence. The reserve is only a candidate pool. No final test has been conducted.
