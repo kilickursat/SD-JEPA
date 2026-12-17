@@ -1,7 +1,7 @@
 # SD-JEPA | Modal-first research implementation
 
 **Target journal:** Elsevier, *Geodata and AI* (ISSN 3050-483X).  
-**Status:** executable pilot scaffold; synthetic CPU end-to-end verified; real-data schema and Modal deployment not yet verified. No experimental superiority is claimed.
+**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. Real-data schema and experiments remain unverified. No experimental superiority is claimed.
 
 ## Objective
 
@@ -23,19 +23,24 @@ modal setup
 
 Do not paste tokens into Codex, code, chat, or Git. Use your existing Modal profile. For a cloud-only controller, open this repo in a Codex cloud environment and arrange Modal credentials through that environment's secret mechanism; network access and secret permissions must be available. The package does not configure your account automatically. Your existing workspace is used only when the active profile/environment points to it.
 
-### Stage 0: cloud smoke (synthetic only)
+## Stage 0 — synthetic smoke on Modal
+
+Use the dedicated controller below after confirming your budget and current workspace rates. The controller compares the requested workspace and environment to the active account and exits on mismatch. The two names are explicit checks. No profile is switched. Run from a clean Git checkout. If starting from an extracted source archive without Git history, initialize and commit the sources first to record a new revision.
 
 ```bash
-modal run modal_app.py --stage prepare --run-id smoke-001 --config configs/smoke.json --synthetic
-modal run modal_app.py --stage baseline --run-id smoke-001
-modal run modal_app.py --stage train --run-id smoke-001 --mode sdjepa
-modal run modal_app.py --stage train --run-id smoke-001 --mode supervised_spatial
-modal run modal_app.py --stage train --run-id smoke-001 --mode jepa_no_distance
-modal run modal_app.py --stage train --run-id smoke-001 --mode supervised_no_distance
-modal run modal_app.py --stage evaluate --run-id smoke-001
+modal profile list
+modal environment list
+modal billing rates
+python run_smoke.py --workspace qwen35-9b --environment main
 ```
 
-Run stages sequentially. Do not parallelize writers against the same Volume until explicit concurrency and reload checks are implemented. Synthetic data are for software validation only. Never publish synthetic scores as evidence about Korean geology.
+On a Cloud controller with an inspecting proxy and trusted SSL_CERT_FILE, export MODAL_EXTRA_CA_CERT_FILE="$SSL_CERT_FILE" before using Modal. The pinned controller includes the SDK's optional proxy support. Keep TLS verification on. For temporary web authentication, `modal token new --expires-in 2h` requests a short-lived profile.
+
+The controller assigns a fresh ID. A CPU container runs pytest, generates 2,500 synthetic sites (seed 7), builds capped splits and fits the three conventional methods. One L4 container runs four neural variants in sequence. A CPU container checks paired support, evaluates and renders figures. An independent CPU container reads the committed files back and checks SHA-256. View the console for the run ID, input config digest and artifact manifest digest. All files remain under `/sdjepa/runs/<run_id>` on the named Volume. Keep logs free of authentication warnings and keys.
+
+Each of the four function calls requests a maximum of two physical CPU cores and 8 GiB RAM, a 600-second execution timeout, a 300-second startup timeout and a five-second scaledown window. The GPU call has one L4. No user-configured retries or sweep. These settings do not enforce a dollar cap. Check billing before any repeat. The smoke controller only runs synthetic workloads. Synthetic predictions and radial exclusion distances cannot support geological or chainage claims.
+
+The separate `modal_app.py` remains the exploratory stage dispatcher. Do not invoke it without an explicit stage, account check and authorization. Its real-data stages require a separate review and budget.
 
 ### Stage 1: obtain and audit real data
 
@@ -45,7 +50,7 @@ modal volume ls sd-jepa-geodata-ai-data /sdjepa/audit
 modal volume get sd-jepa-geodata-ai-data /sdjepa/audit/headers.json ./headers.json
 ```
 
-Only tiny audit metadata is retrieved to the controller. Verify dataset license in `/sdjepa/raw/zenodo_record.json`, citations, field dictionary, coordinate CRS, key uniqueness and QC. The schema file includes candidate aliases, **not verified actual CSV headers**. Change `configs/schema.json` to exact audited columns. If projected coordinates are supplied, explicitly verify their source EPSG; never guess from coordinate magnitudes. Do not run real preparation until this gate is satisfied. `prepare()` intentionally fails closed when an alias or CRS is ambiguous. Strict pilot QC is narrower than the published selection; record exclusions and justify them. Verify SPT range and missing-value handling from the dictionary.
+Only tiny audit metadata is retrieved to the controller. Verify dataset license in `/sdjepa/raw/zenodo_record.json`, citations, field dictionary, coordinate CRS, key uniqueness and QC. The schema file includes candidate aliases, **not verified actual CSV headers**. Change `configs/schema.json` to exact audited columns. Verify the source CRS even for geographic coordinates. Set source_crs and set coordinate_fields to longitude_latitude or xy after reviewing the dictionary. Do not run real preparation until this gate is satisfied. `prepare()` intentionally fails closed when an alias or CRS is ambiguous. Strict pilot QC is narrower than the published selection; record exclusions and justify them. Verify SPT range and missing-value handling from the dictionary.
 
 ### Stage 2: real-data pilot (only after audit and cost approval)
 
@@ -60,7 +65,7 @@ modal run modal_app.py --stage evaluate --run-id pilot-001
 modal volume ls sd-jepa-geodata-ai-data /sdjepa/runs/pilot-001/evaluation
 ```
 
-Use a new run ID for any change to data, split, or configuration. Never tune with final test scores. Pilot caps: 20k train, 1k validation, 1k test, 6 exclusion distances, 24 neighbors. GPU defaults to one L4 per invocation, zero warm containers by default, 2h timeout per invocation, no auto sweeps. Timeouts are not monetary budgets: check the live Modal billing page and agree a total spend cap before execution. No GPU fallback to local hardware. Checkpoint committed each epoch; `last.pt` captures optimizer/epoch, but automatic resume is not implemented in this starter. Restart using a new run or implement verified resume before long runs. Existing run outputs can be overwritten by re-running train/baseline; preserve completed runs and use new IDs for scientific comparisons.
+Use a new run ID for any change to data, split, or configuration. Never tune with final test scores. Pilot caps: 20k train, 1k validation, 1k test, 6 exclusion distances, 24 neighbors. GPU defaults to one L4 per invocation, zero warm containers by default, 2h timeout per invocation, no auto sweeps. Timeouts are not monetary budgets: check the live Modal billing page and agree a total spend cap before execution. No GPU fallback to local hardware. Checkpoint committed each epoch; `last.pt` captures optimizer/epoch, but automatic resume is not implemented in this starter. Restart using a new run or implement verified resume before long runs. Baseline, model and evaluation directories refuse reuse. Choose a new run ID after any partial output. Keep writers sequential.
 
 ## Persistent storage
 
@@ -68,10 +73,12 @@ Volume: `sd-jepa-geodata-ai-data`; mount `/vol`; base `/vol/sdjepa`.
 
 ```
 raw/                         checksum-verified source CSV and metadata
-audit/headers.json            columns, QC samples, missing values
+audit/headers.json            first 1,000 rows per CSV, sample QC and missingness
 prepared/                    reusable site table and provenance
 runs/<run_id>/
   config.json                frozen split config and episode checksum
+  environment.json           smoke revision and Python packages
+  artifacts.json             smoke output checksums
   prepared/                  derived data and manifest
   splits/                    group assignment, episodes, coverage
   baseline/                  tuned params, predictions, timing
