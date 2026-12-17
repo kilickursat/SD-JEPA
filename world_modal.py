@@ -138,3 +138,43 @@ def score(run,prev,digest,rev):
     prep=stagepath(root,chain,'prepare')
     load(prep,chain[prep.name])
     return seal(out,rev,dict(chain=chain,**evaluate(prep,root/prev,out,c)))
+
+render_image=image.add_local_file(src/'paper/atlas/viewer.html','/root/atlas.html')
+
+@app.function(**dict(opts,image=render_image,memory=(12288,12288)))
+def render(run,prev,digest,rev):
+    from sdjepa.world_visual import draw
+    from sdjepa.corridor import sha
+    from zipfile import ZipFile,ZIP_DEFLATED
+    assert prev.startswith('score-')
+    root,out,c,chain=advance(run,prev,digest,'render',rev)
+    for stage,h in chain.items():load(root/stage,h)
+    def stage(k):return stagepath(root,chain,k)
+    assets=out/'graphics'
+    assets.mkdir()
+    result=draw(stage('prepare'),stage('freeze'),stage('score'),stage('snapshot'),assets,c)
+    files={'prepare':['eligibility.csv','sources.csv','counts.json'],'check':['tests.txt','choices.json','grid.csv'],
+           'fit':['training.csv','history.csv'],'freeze':['prior.json','calibration.csv','tests.txt'],
+           'score':[x.name for x in stage('score').glob('*.csv')]}
+    with ZipFile(out/'figures.zip','x',ZIP_DEFLATED) as z:
+        for k in chain:
+            z.write(root/k/'manifest.json','manifests/'+k+'.json')
+        for n in ['config.json','environment.json','schema.json']:
+            z.write(root/'audit'/n,'audit/'+n)
+        for k,items in files.items():
+            for item in items:z.write(stage(k)/item,k+'/'+item)
+        for p in assets.iterdir():z.write(p,'graphics/'+p.name)
+    return seal(out,rev,dict(chain=chain,export=sha(out/'figures.zip'),**result))
+
+@app.function(**opts)
+def verify(run,prev,digest,rev):
+    from zipfile import ZipFile
+    assert prev.startswith('render-')
+    root=path(run)
+    m=load(root/prev,digest)
+    total=len(m['files'])
+    for k,h in m['summary']['chain'].items():total+=len(load(root/k,h)['files'])
+    with ZipFile(root/prev/'figures.zip') as z:
+        assert not z.testzip()
+        assert all(not s.endswith(('.pt','.npz','.gz','.npy')) for s in z.namelist())
+    return dict(files=total,export=m['summary']['export'])
