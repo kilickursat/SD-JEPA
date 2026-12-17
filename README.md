@@ -1,6 +1,6 @@
 # SD-JEPA | Modal-first research implementation
 
-**Target journal:** Elsevier, *Geodata and AI* (ISSN 3050-483X).  
+**Publication target** · [arXiv preprint](docs/JOURNAL_PLAN.md)
 **Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. See [the exploratory pilot report](docs/pilot/RUN_REPORT.md) for the L40S experiment. The [Phase 3 report](docs/phase3/RUN_REPORT.md) covers five spatial folds, five seeds and the coordinate-only corridor audit. SD-JEPA beat IDW and selected kriging on observed bedrock depth across all five development folds. The supervised spatial control had slightly lower pooled RMSE. The reserve remains unscored.
 
 ## Objective
@@ -128,4 +128,4 @@ Data stay in Modal Volume; raw files never need to pass through the controller. 
 
 ## What must be completed for submission
 
-See [the research protocol](docs/RESEARCH_PROTOCOL.md) and [journal plan](docs/JOURNAL_PLAN.md). Remaining work includes a contiguous corridor prediction experiment with nonoverlapping masks, multivariate controls, compute-matched ablations, layer and depth-specific SPT harmonization, indicator kriging for lithology, calibrated uncertainty, final protocol freeze, independent evaluation and publication checks. Real tunnel and deep hard-rock applications require independent evidence. The reserve is only a candidate pool. No final test has been conducted.
+See [the research protocol](docs/RESEARCH_PROTOCOL.md) and [arXiv plan](docs/JOURNAL_PLAN.md). Remaining work includes a contiguous corridor prediction experiment with nonoverlapping masks, multivariate controls, compute-matched ablations, layer and depth-specific SPT harmonization, indicator kriging for lithology, calibrated uncertainty, final protocol freeze, independent evaluation and publication checks. Real tunnel and deep hard-rock applications require independent evidence. The reserve is only a candidate pool. No final test has been conducted.

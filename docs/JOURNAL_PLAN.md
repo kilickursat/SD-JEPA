@@ -1,10 +1,17 @@
-# Elsevier Geodata and AI — paper plan
+# arXiv preprint plan
 
-Working title: SD-JEPA: Benchmarking Spatial Distance-Conditioned Joint-Embedding Predictive Architectures for Sparse Geotechnical Site Characterization.
+Working title — Spatial prediction of observed bedrock depth from sparse boreholes with SD-JEPA and geostatistical baselines
 
-Journal: https://www.sciencedirect.com/journal/geodata-and-ai ; ISSN 3050-483X. Aim: data-driven geoscience research and engineering geo-systems. The journal has published a shared benchmark editorial/article (Geodata and AI 8, 100109, 2026) and quantitative ground modelling (Qu, doi:10.1016/j.geoai.2026.100122). These establish topical fit, not acceptance likelihood. Confirm current Guide for Authors and article type, open-access fees, data/code requirements, AI disclosure, reference formatting and optional calls directly before submission; official journal homepage could not be opened in current verification. Do not invent impact factor or promise acceptance.
+Prepare a self-contained preprint. State the observational design, distinguish spatial development results from any subsequent independent test, and describe principal-axis alignments as virtual. Report uncertainty, failures, missingness, model comparisons and limits of extrapolation to tunnels. Include an abstract, methods, reproducibility details, results, discussion, limitations, author contributions and data and code availability.
 
-Proposed research paper: 1 Introduction and falsifiable hypothesis; 2 Data provenance, QC and sampling; 3 Spatial holdout benchmark and geostatistical baselines; 4 SD-JEPA method and losses; 5 Reproducible experimental setup; 6 Results including negative outcomes and calibrated uncertainty; 7 Discussion of spatial generalization, geological meaning, deployment and limitations; 8 Conclusions. Data/code availability, funding, conflict of interest, author contributions and AI-use disclosure based on actual work. No claims of first-ever JEPA without verified systematic search. No invented results or citations. Write manuscript after results freeze.
+## Production checklist
+
+- Derive tables and figures from the verified run manifests. Preserve editable SVGs in the research archive and include compatible figure assets in the paper source.
+- Use a neutral LaTeX article layout with a single main file, local figures, compiled bibliography and a matching PDF. Test the source archive in a clean directory without external paths. Keep private data, credentials, checkpoints and unused source files outside the submission bundle.
+- Verify every citation and confirm the current [arXiv submission instructions](https://info.arxiv.org/help/submit/index.html), [TeX guidance](https://info.arxiv.org/help/submit_tex.html) and [subject taxonomy](https://arxiv.org/category_taxonomy) before final packaging.
+- Confirm author names, order, affiliations, rights, category, license and any required disclosures with the authors. Obtain explicit approval before any external submission. Acceptance and endorsement are unverified.
+
+## Literature
 
 Starting references (verify bibliographic metadata before manuscript):
 - Choi et al. (2026), A curated geotechnical database from over 220,000 boring logs including VS, SPT-N, stratigraphy, and geologic and topographic attributes for South Korea, Scientific Data, 13, 1800. https://doi.org/10.1038/s41597-026-07719-w ; dataset https://doi.org/10.5281/zenodo.19777659
