@@ -1,0 +1,9 @@
+{
+  "previous": "gap-825398321fa54b",
+  "score_stage": "score-461eadaca5",
+  "score_digest": "e65363bf048f21d8141409c46ae3ba25fc7b8b43ac27fbc9ec004db0fe78fa1b",
+  "seeds":[11,29,47,71,97], "split_seed":81153, "batch":128,
+  "hidden":96, "steps_per_epoch":100, "warmup":8, "supervised":12,
+  "lr":0.0005, "bootstrap":2000, "nominal":[0.5,0.8,0.9],
+  "correction_m":8.0, "student_df":4, "mse_weight":0.4, "aux_weight":0.05
+}

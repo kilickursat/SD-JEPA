@@ -1,0 +1,15 @@
+# Development extension after the locked analysis
+
+## Reason and boundary
+
+The earlier predictor shrank very deep one-sided predictions toward shallower training values. Test a depth correction that is equivariant to a common vertical shift of measured rock depths. A conditional Student t head represents heteroscedasticity. Neither predictive pretraining nor a heavy-tailed likelihood guarantees calibration. Keep the former reserve completely outside this extension. All comparisons reuse Phase 4 development corridors and must be labeled exploratory. The previous holdout results remain unchanged.
+
+## Design before fitting
+
+Use the same training cohort, 47,550 masked examples, 961 development test queries and fixed chronological artifacts. Split Phase 4 validation projects with measured outcomes by one-sided or two-sided support and a seeded shuffle. Half in each stratum select checkpoints, the rest calibrate intervals. The original models and IDW parameters were selected on the full validation sample in Phase 4. Do not claim an independent calibration guarantee.
+
+Use the original IDW estimate from the closest sixteen measured depths with inverse-distance power one. The model sees neighboring depth deviations from that estimate, the local spread, masked log-transformed SPT means and relative geometry. It predicts a residual location, a positive scale for a four-degree-of-freedom Student distribution, and auxiliary log SPT values. Add the location to IDW and bound the final depth below by zero. Subtracting a local value removes the absolute depth signal, allowing extrapolation beyond the training range. Test the shift identity explicitly.
+
+Cross the JEPA and supervised warm-ups with presence or absence of explicit displacement bias. The IDW anchor and neighbor retrieval remain spatial in every variant. Use the same five seeds and batch draws. Train for 800 warm-up and 1,200 supervised updates. Select by validation standardized bedrock likelihood plus weighted squared error. Use the mean forecast across seeds and the square root of mean within-model variance plus between-model variance for interval scaling. Use the full residual SD-JEPA without post hoc shrinkage as the primary new method. Report the supervised control and ablations even if better.
+
+Use separate project maxima of absolute error divided by predicted spread for each support type. Calibrate equal-tailed symmetric bands at 50%, 80% and 90% nominal simultaneous project coverage using the ceiling of (project count plus one) times coverage. If that rank exceeds calibration size, report unavailable. Apply a constant scale to historical point baselines including IDW, selected kriging, co-kriging, original SD-JEPA and supervised attention. Evaluate 90% interval score, mean width, site and project coverage, point errors, 2,000 paired project resamples, sensitivity to influential projects, and the previous spacing benchmark. The earlier 100 m one-sided outlier stays in the data. No claims on new geology until evaluated in a different dataset.
