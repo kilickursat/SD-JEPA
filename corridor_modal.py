@@ -7,7 +7,22 @@ import sys
 import time
 from pathlib import Path
 import modal
-from phase3_modal import base, image, volume, options
+volume = modal.Volume.from_name('sd-jepa-geodata-ai-data',create_if_missing=False)
+source = Path('/vol/sdjepa/sources/19777659')
+base = Path('/vol/sdjepa')
+src = Path(__file__).resolve().parent
+image = (modal.Image.debian_slim(python_version='3.11')
+         .apt_install('libgomp1')
+         .pip_install('numpy==1.26.4','pandas==2.2.3','scipy==1.14.1','pyproj==3.7.0',
+                      'requests==2.32.3','torch==2.5.1','pytest==8.3.4','matplotlib==3.9.3')
+         .add_local_python_source('sdjepa')
+         .add_local_file(src/'configs/schema.json','/root/configs/schema.json')
+         .add_local_file(src/'configs/pilot.json','/root/configs/pilot.json')
+         .add_local_file(src/'tests/test_pipeline.py','/root/tests/test_pipeline.py')
+         .add_local_file(src/'configs/smoke.json','/root/configs/smoke.json'))
+options = dict(image=image,volumes={'/vol':volume},cpu=(2,2),memory=(8192,8192),
+               max_containers=1,retries=0,scaledown_window=5,timeout=1800,startup_timeout=300,
+               env={'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1','MKL_NUM_THREADS':'1'})
 
 app = modal.App('sd-jepa-corridors')
 src = Path(__file__).resolve().parent
