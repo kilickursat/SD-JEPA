@@ -79,3 +79,38 @@ def audit(run,c,rev):
     p=paths(base,c)
     info=dict(source=inspect_failure(base,p),reserve=geometry(base,c,p,out))
     return seal(out,rev,info)
+
+
+def continue_study(run,prev,digest,rev,name):
+    root=path(run)
+    expected={'develop':'audit','fit':'develop','review':'fit','freeze':'review','evaluate':'freeze'}[name]
+    if prev!=expected:
+        raise ValueError('Stage out of order')
+    meta=load(root/prev,digest)
+    chain={**meta['summary'].get('chain',{}),prev:digest}
+    for sub,h in chain.items():
+        if sub!=prev:
+            load(root/sub,h)
+    c=json.loads((root/'audit/config.json').read_text())
+    out=root/name
+    out.mkdir(exist_ok=False)
+    return root,out,c,chain
+
+
+@app.function(**dict(opts,memory=(16384,16384)))
+def develop(run,prev,digest,rev):
+    from sdjepa.study import paths
+    from sdjepa.profiles import build_profiles,baseline,load_arrays
+    import pandas as pd
+    import numpy as np
+    root,out,c,chain=continue_study(run,prev,digest,rev,'develop')
+    tests(out)
+    p=paths(base,c)
+    data=build_profiles(base,p,c,out)
+    grids=[]
+    for task in ('layer','spt'):
+        pred,rows=baseline(load_arrays(out,task),task)
+        np.save(out/(task+'_base.npy'),pred)
+        grids.extend(rows)
+    pd.DataFrame(grids).to_csv(out/'profile_grid.csv',index=False)
+    return seal(out,rev,dict(chain=chain,counts=data))

@@ -104,7 +104,7 @@ def choose_windows(d, lines, c, assign_roles=True):
     return chosen
 
 
-def training_contexts(d, tr, ix, c):
+def training_contexts(d, tr, ix, c, geometry_only=False):
     for _,part in d[tr].groupby('project_id',sort=True):
         if len(part)<2:
             continue
@@ -114,10 +114,11 @@ def training_contexts(d, tr, ix, c):
         axis = np.linalg.svd(centered, full_matrices=False)[2][0]
         s = centered @ axis
         off = centered @ np.array([-axis[1],axis[0]])
-        for j in np.flatnonzero(part.BRDPG.notna().to_numpy()):
+        queries = range(len(part)) if geometry_only else np.flatnonzero(part.BRDPG.notna().to_numpy())
+        for j in queries:
             for g,length in enumerate(c['gaps_m']):
                 ctx = np.concatenate(flank_indices(s, s[j], length, c, off-off[j]))
-                if not len(ctx) or not np.isfinite(part.BRDPG.to_numpy()[ctx]).any():
+                if not len(ctx) or (not geometry_only and not np.isfinite(part.BRDPG.to_numpy()[ctx]).any()):
                     continue
                 ctx = ctx[np.argsort(np.linalg.norm(points[ctx]-points[j],axis=1),kind='stable')]
                 ix[ids[j],g,:len(ctx)] = ids[ctx]
