@@ -54,3 +54,23 @@ for method,label in [('residual_sdjepa','Residual SD-JEPA'),('residual_supervise
     rows.append([label,num(r['rmse']),pct(b['site_coverage']),pct(b['project_coverage']),
                  format(float(b['width']),'.2f'),format(float(b['interval_score']),'.2f'),num(r['weighted_score'])])
 table('residual',['Method','RMSE','Sites','Projects','Width','IS','WIS'],rows)
+
+world=Path(sys.argv[3]).resolve()
+test={r['method']:r for r in read(world/'performance.csv')
+      if r['country']=='external' and r['group']=='all' and r['nominal']=='0.9' and r['state']=='after'}
+rows=[]
+for method,label in [('sdjepa','SD-JEPA'),('supervised','Supervised'),('ordinary','Ordinary kriging'),
+                     ('idw','IDW'),('jepa_plain','JEPA, no bias'),('supervised_plain','Supervised, no bias'),
+                     ('sdjepa_25',r'SD-JEPA, 25\%'),('supervised_25',r'Supervised, 25\%')]:
+    r=test[method]
+    rows.append([label,num(r['rmse']),num(r['wis']),pct(r['site_coverage']),pct(r['project_coverage']),
+                 format(float(r['width']),'.2f'),num(r['variogram'])])
+table('transfer',['Method','RMSE','WIS','Sites','Areas','Width','VS'],rows)
+
+korea={(r['method'],r['state']):r for r in read(world/'performance.csv')
+       if r['country']=='dev' and r['group']=='all' and r['nominal']=='0.9'}
+rows=[]
+for method,label in [('sdjepa','SD-JEPA'),('supervised','Supervised'),('ordinary','Ordinary kriging'),('idw','IDW')]:
+    a,b=korea[method,'before'],korea[method,'after']
+    rows.append([label,num(a['rmse']),num(b['rmse']),num(a['wis']),num(b['wis']),pct(b['project_coverage'])])
+table('korea_joint',['Method','RMSE pre','RMSE post','WIS pre','WIS post','Covered post'],rows)

@@ -1,7 +1,9 @@
 # SD-JEPA | Modal-first research implementation
 
 **Publication target** · [arXiv preprint](docs/JOURNAL_PLAN.md)
-**Current results** · [Geographic holdout](docs/phase5/RUN_REPORT.md) · [Residual SD-JEPA and uncertainty](docs/residual/RUN_REPORT.md) · [arXiv source](paper/README.md)
+**Current results** · [Probabilistic SD-JEPA and PyVista](docs/world/RUN_REPORT.md) · [Geographic holdout](docs/phase5/RUN_REPORT.md) · [Residual SD-JEPA and uncertainty](docs/residual/RUN_REPORT.md) · [arXiv source](paper/README.md)
+
+KoreaGeoTechDB remains the training, tuning and calibration source. With one additional hole in each Korean development project, joint SD-JEPA RMSE fell from 6.92 to 4.86 m. In a separate transfer study on Norwegian NADAG data it fell from 7.10 to 5.07 m, with 80.3% simultaneous coverage against a 90% target. We found no conclusive advantage over ordinary kriging. Both evaluations are now used.
 
 On 1,175 previously excluded geographic sites, the original SD-JEPA scored 8.687 m RMSE and selected kriging scored 8.275 m. In a later exploratory experiment the IDW-anchored SD-JEPA improved the extreme depth failure but covered only 73.6% of projects with nominal 90% intervals. The geographic reserve has been evaluated and cannot serve as a new test.
 

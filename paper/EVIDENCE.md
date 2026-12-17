@@ -24,3 +24,14 @@ The complete archive has a source folder and a results folder. The table generat
 | Figure 2 | `residual/results/uncertainty.png` and editable SVG |
 | Deep case | `study/audit/manifest.json` and `residual/results/sensitivity.csv` |
 | Original development geography | `phase3/results/pooled.csv` and `phase3/results/by_fold.csv` |
+
+| Joint model item | Verified source in the results directory |
+|---|---|
+| Tables 5–6 and Figure 6 | world/score/performance.csv, separate dev and external cohorts |
+| Figures 3–5 and 8 | world/graphics, generated from the sealed geometry and frozen forecast arrays |
+| Figure 7 | world/score/performance.csv and world/score/distance.csv |
+| WIS gains and seed sensitivity | world/score/paired.csv, changes.csv and seeds.csv |
+| Material accuracy | world/score/materials.csv |
+| Figures 9–11 | PyVista folder at the package root, tagged KR-01, NO-01, KR-03 and fence. See terrain-audit.json for source digests. |
+
+The [reference audit](CITATION_AUDIT.md) distinguishes external sources from the calculations in this paper.

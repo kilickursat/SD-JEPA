@@ -1,6 +1,6 @@
 # arXiv preprint plan
 
-Author review draft — [Bedrock prediction from sparse boreholes with spatial joint-embedding learning](../paper/README.md)
+Author review draft — [Updating bedrock uncertainty with one more borehole](../paper/README.md)
 
 Prepare a self-contained preprint. State the observational design, distinguish spatial development results from any subsequent independent test, and describe principal-axis alignments as virtual. Report uncertainty, failures, missingness, model comparisons and limits of extrapolation to tunnels. Include an abstract, methods, reproducibility details, results, discussion, limitations, author contributions and data and code availability.
 
