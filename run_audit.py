@@ -5,7 +5,7 @@ from run_smoke import git
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('stage',choices=['download'])
+    parser.add_argument('stage',choices=['download','profile'])
     parser.add_argument('--workspace',required=True)
     parser.add_argument('--environment',required=True)
     args=parser.parse_args()

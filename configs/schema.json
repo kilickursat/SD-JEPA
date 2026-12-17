@@ -1,15 +1,20 @@
 {
-  "site_id": ["STID", "SID", "SITEID", "SITE_ID", "BHID"],
+  "record": "10.5281/zenodo.19777659",
+  "dictionary": "https://doi.org/10.1038/s41597-026-07719-w",
+  "site_id": ["STID"],
   "project_id": ["PJID"],
-  "longitude": ["LON", "LONG", "LONGITUDE", "LNG"],
-  "latitude": ["LAT", "LATITUDE"],
-  "x": ["X", "TMX", "XCOORD"],
-  "y": ["Y", "TMY", "YCOORD"],
-  "source_crs": null,
+  "coordinate_fields": "xy",
+  "x": ["LONK"],
+  "y": ["LATK"],
+  "source_crs": "EPSG:5186",
   "site_qc": ["STRE"],
   "layer_errors": ["LREC"],
   "spt_errors": ["SREC"],
   "vs_errors": ["VREC"],
   "bedrock": ["BRDPG"],
-  "spt_averages": {"N3": ["N3", "N03", "N_3"], "N5": ["N5", "N05", "N_5"], "N10": ["N10", "N_10"], "N15": ["N15", "N_15"], "N20": ["N20", "N_20"]}
+  "termination": ["BBOT"],
+  "spt_averages": {"N3": ["MN03"], "N5": ["MN05"], "N10": ["MN10"], "N15": ["MN15"], "N20": ["MN20"]},
+  "primary_keys": {"project":"PJID","site":"STID","spt":"SPTID","layer":"LID","vs":"VSID"},
+  "child_link": "STID",
+  "missing_numeric": -999
 }

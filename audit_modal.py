@@ -79,3 +79,124 @@ def download(revision):
     headers = sample(root)
     vol.commit()
     return {key:value['columns'] for key,value in headers.items()}
+
+@app.function(**opts)
+def profile(revision):
+    import duckdb, sys, pandas as pd, numpy as np, pyproj, csv
+    from sdjepa.data import save_json, checksum
+    vol.reload()
+    start = time.monotonic()
+    inventory=json.loads((raw/'manifest.json').read_text())
+    db=duckdb.connect(config={'threads':2,'memory_limit':'4GB'})
+    def one(sql):
+        cur=db.execute(sql)
+        return dict(zip([x[0] for x in cur.description],cur.fetchone()))
+    def counts(table,col):
+        return dict(db.execute(f"select coalesce({col},'<NULL>'),count(*) from {table} group by 1 order by 2 desc").fetchall())
+    def tally(table, conditions):
+        fields=[f'count(*) filter (where {condition}) as "{key}"' for key,condition in conditions.items()]
+        return one('select '+','.join(fields)+' from '+table)
+    tables={}
+    keys=dict(project='PJID',site='STID',layer='LID',spt='SPTID',vs='VSID')
+    for f in inventory['files']:
+        path=raw/f['file']
+        table=path.name.split('_')[1]
+        if checksum(path,'sha256')!=f['sha256']:
+            raise ValueError('Digest mismatch')
+        with path.open(encoding='utf-8-sig',newline='') as fp:
+            names=next(csv.reader(fp))
+        if len(names)!=len(set(names)):
+            raise ValueError('Duplicate headers')
+        for i,chunk in enumerate(pd.read_csv(path,encoding='utf-8-sig',dtype=str,keep_default_na=False,chunksize=50000)):
+            if list(chunk.columns)!=names or not isinstance(chunk.index,pd.RangeIndex):
+                raise ValueError('Header/width mismatch')
+            db.register('batch_data',chunk)
+            if i==0:
+                db.execute(f'create table {table} as select * from batch_data')
+            else:
+                db.execute(f'insert into {table} select * from batch_data')
+            db.unregister('batch_data')
+        pk=keys[table]
+        stats=one(f"""select count(*) as rows, count(distinct {pk}) as unique_ids,
+                  count(*) filter (where trim({pk}) in ('','-999') or {pk} is null) as missing_id from {table}""")
+        print(table,stats)
+        missing=tally(table,{c:f"""trim("{c}") in ('','-999','-999.0','NULL','\\N') or "{c}" is null""" for c in names})
+        tables[table]=dict(**stats,columns=names,missing=missing)
+    if set(tables)!=set(keys):
+        raise ValueError('Incomplete set of tables')
+    for t in ('site','layer','spt','vs'):
+        parent, fk = ('project','PJID') if t=='site' else ('site','STID')
+        tables[t].update(one(f"""select count(distinct {fk}) as parents,
+                           count(*) filter(where p.{fk} is null) as orphan_rows
+                           from {t} t left join {parent} p using ({fk})"""))
+    qc = {c:counts(t,c) for t,c in [('site','STRE'),('layer','LRE'),('spt','SRE'),('vs','VRE'),('layer','LTYP')]}
+    print('QC',qc)
+    numeric = ['LONK','LATK','BBOT','BRDPG','MN03','MN05','MN10','MN15','MN20','MN25','MN30','LREC','SREC','VREC']
+    def num(c):
+        return f'nullif(try_cast("{c}" as double),-999)'
+    projection=','.join(f'{num(c)} as {c}' for c in numeric)
+    for t,flag,errors in [('layer','LRE','M|N|I|D'),('spt','SRE','M|N|U|IR'),('vs','VRE','M|N|I|D|Z|U|LH')]:
+        db.execute(f"""create table {t}_qc as select STID, count(*) as {t}_n,
+                   count(*) filter(where regexp_matches({flag},'(^|;)({errors})(;|$)')) as {t}_errors
+                   from {t} group by STID""")
+    db.execute(f"""create table summary_sites as select s.STID,s.PJID,STRE,{projection},layer_n,layer_errors,
+                spt_errors,vs_errors, p.PJID is not null as known_project
+                from site s left join project p using(PJID)
+                left join layer_qc using(STID) left join spt_qc using(STID) left join vs_qc using(STID)""")
+    mismatch = tally('summary_sites',{c:f'{c} is distinct from coalesce({t}_errors,0)'
+                                      for c,t in [('LREC','layer'),('SREC','spt'),('VREC','vs')]})
+    coord = db.execute("select STID,LONK,LATK from summary_sites").df()
+    tr = pyproj.Transformer.from_crs('EPSG:5186','EPSG:4326',always_xy=True)
+    lon,lat=tr.transform(coord.LONK.to_numpy(),coord.LATK.to_numpy())
+    coord['in_bounds']=(lon>=124)&(lon<=132)&(lat>=32)&(lat<=40)
+    db.register('geo_check', coord[['STID','in_bounds']])
+    if tables['site']['rows']!=tables['site']['unique_ids'] or tables['project']['rows']!=tables['project']['unique_ids']:
+        raise ValueError('Duplicate parent IDs')
+    db.execute('create view sites as select * from summary_sites join geo_check using(STID)')
+    basic = "LREC=0 and SREC=0 and VREC=0 and layer_n>0"
+    published = "not contains(STRE,'W') and "+basic
+    targets = ['BRDPG','MN03','MN05','MN10','MN15','MN20','MN25','MN30']
+    any_target = ' or '.join(['BRDPG>=0']+[f'{c} between 0 and 50' for c in targets[1:6]])
+    rules = dict(strict_site_flag="STRE in ('O','C')",no_reported_errors="LREC=0 and SREC=0 and VREC=0",
+                 layer_present="layer_n>0",project_exists="known_project",coordinates="in_bounds",
+                 any_pilot_target=any_target)
+    criteria={'all_rows':'true','publication_rule':published,'literal_W_only':"STRE!='W' and "+basic}
+    keep='true'
+    for label,rule in rules.items():
+        keep+=f' and ({rule})'
+        criteria[label]=keep
+    criteria['out_of_bounds_all']='not in_bounds'
+    cohorts=tally('sites',criteria)
+    print('Cohorts',cohorts)
+    available={}
+    for key,condition in [('all','true'),('publication',published),('pilot',keep)]:
+        data=f'(select * from sites where {condition})'
+        available[key]=tally(data,{**{c:f'{c}>=0' for c in targets},
+            **{c+'_gt50':f'{c}>50' for c in targets[1:]},
+            'br_missing':'BRDPG is null','br_missing_known_bottom':'BRDPG is null and BBOT>0',
+            'br_exceeds_bottom':'BRDPG>BBOT and BBOT>0','br_negative':'BRDPG<0',
+            'br_missing_no_bottom':'BRDPG is null and (BBOT is null or BBOT<=0)'})
+    dup=one(f"""select count(*) as duplicate_groups, sum(n) as affected_rows,
+              count(*) filter(where projects>1) as multiple_projects from
+              (select LONK,LATK,count(*) as n,count(distinct PJID) as projects from sites
+               where {keep} group by 1,2 having count(*)>1)""")
+    spt=tally(f"""(select STID,{num('DEPTH')} as d,{num('N')} as blows,{num('PEN')} as pen_cm,
+                contains(SRE,'PR') as pr from spt)""",dict(missing_depth='d is null',missing_n='blows is null',
+                missing_pen='pen_cm is null',pr_any='pr',push='pr and blows=0',refusal50='pr and blows=50 and pen_cm=0',
+                short_pen50='blows=50 and pen_cm>0 and pen_cm<30',gt50='blows>50'))
+    report = dict(revision=revision,source=inventory,python=sys.version,duckdb=duckdb.__version__,
+                  pandas=pd.__version__,pyproj=pyproj.__version__,tables=tables,qc=qc,
+                  site_count_disagreements=mismatch,site_rules=criteria,site_counts=cohorts,
+                  observed=available,coincident=dup,spt=spt,seconds=time.monotonic()-start,
+                  finished=datetime.now(timezone.utc).isoformat())
+    output=audit/f'profile-{revision[:10]}.json'
+    if output.exists():
+        raise FileExistsError(output)
+    save_json(output,report)
+    vol.commit()
+    vol.reload()
+    if json.loads(output.read_text())['revision']!=revision:
+        raise ValueError('Volume reload failed')
+    return dict(file=output.name,sha256=checksum(output,'sha256'),seconds=report['seconds'],
+                keys={k:{x:y for x,y in t.items() if x not in ['columns','missing']} for k,t in tables.items()},
+                observed=available,disagreements=mismatch,coincident=dup,spt=spt)
