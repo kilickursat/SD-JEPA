@@ -50,3 +50,34 @@ def prepare(name,cfg,revision):
     save_json(root/'frozen.json',doc)
     volume.commit()
     return checksum(root/'frozen.json','sha256')
+
+def frozen(root,digest):
+    from sdjepa.data import checksum
+    if checksum(root/'frozen.json','sha256')!=digest:raise ValueError('Wrong freeze digest')
+    doc=json.loads((root/'frozen.json').read_text())
+    for key in ['config','reserve','partition']:
+        fname=key+('.json' if key=='config' else '.csv')
+        sha=doc['config_sha256'] if key=='config' else doc['partition'][key+'_sha256']
+        if checksum(root/fname,'sha256')!=sha: raise ValueError('Changed '+key)
+    return doc,json.loads((root/'config.json').read_text())
+
+@app.function(**opts)
+def baselines(name,digest,rev):
+    import subprocess
+    from sdjepa.cv_base import run
+    from sdjepa.data import save_json
+    root=path(name)
+    doc,c=frozen(root,digest)
+    r=subprocess.run([sys.executable,'-m','pytest','-q','/root/tests/test_geo.py'],cwd='/root',capture_output=True,text=True)
+    print(r.stdout,r.stderr,flush=True);r.check_returncode()
+    results=[]
+    for m in doc['folds']:
+        folder=root/f"fold{m['fold']}"
+        if (folder/'conventional.npz').exists():raise FileExistsError(folder)
+        info=run(folder,c,m)
+        volume.commit()
+        print(info,flush=True)
+        results.append(info)
+    save_json(root/'baselines.json',dict(revision=rev,results=results,tests=r.stdout))
+    volume.commit()
+    return 'Conventional jobs completed'
