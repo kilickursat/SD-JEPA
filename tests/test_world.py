@@ -59,3 +59,21 @@ def test_joint_loss_and_equivariance():
     assert torch.isfinite(loss+pre) and all(p.grad is None or p.grad.isfinite().all() for p in model.parameters())
     mu3=model(d)[0]
     torch.testing.assert_close(mu3,mu)
+
+
+def test_project_bands_and_order():
+    from sdjepa.world_score import factors
+    y=np.column_stack([np.arange(1,11),np.arange(10)])
+    V=np.broadcast_to(np.eye(2),(10,2,2))
+    np.testing.assert_array_equal(factors(y,np.zeros_like(y),V,[.5,.8,.9]),[6,9,10])
+
+
+def test_variogram_uses_pairs_only():
+    from sdjepa.world_score import variogram,paired
+    y=np.array([[1.,5.,np.nan],[8.,np.nan,np.nan]])
+    z=np.zeros((2,8,3))
+    v=variogram(z,y)
+    assert v[0]==4 and np.isnan(v[1])
+    z[:,:,1]=4
+    assert variogram(z,y)[0]==0
+    assert paired(np.ones(10),np.ones(10)*2,np.arange(10),42,100)==(.5,.5,.5)

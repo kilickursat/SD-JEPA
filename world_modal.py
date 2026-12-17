@@ -119,3 +119,22 @@ def fit(run,prev,digest,rev):
     root,out,c,chain=advance(run,prev,digest,'fit',rev)
     info=train(stagepath(root,chain,'prepare'),root/prev,out,c,volume.commit,'cuda')
     return seal(out,rev,dict(chain=chain,device=torch.cuda.get_device_name(),torch=str(torch.__version__),**info))
+
+@app.function(**opts)
+def freeze(run,prev,digest,rev):
+    from sdjepa.world_score import freeze as predict
+    assert prev.startswith('fit-')
+    root,out,c,chain=advance(run,prev,digest,'freeze',rev)
+    for sub,h in chain.items():load(root/sub,h)
+    tests(out)
+    info=predict(stagepath(root,chain,'prepare'),stagepath(root,chain,'check'),root/prev,out,c,volume.commit)
+    return seal(out,rev,dict(chain=chain,**info))
+
+@app.function(**opts)
+def score(run,prev,digest,rev):
+    from sdjepa.world_score import evaluate
+    assert prev=='freeze-'+rev[:10]
+    root,out,c,chain=advance(run,prev,digest,'score',rev)
+    prep=stagepath(root,chain,'prepare')
+    load(prep,chain[prep.name])
+    return seal(out,rev,dict(chain=chain,**evaluate(prep,root/prev,out,c)))
