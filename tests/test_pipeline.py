@@ -1,3 +1,4 @@
+import pytest
 import json
 from pathlib import Path
 import numpy as np
@@ -18,3 +19,41 @@ def test_spatial_split_and_model(tmp_path):
 def test_constant_field():
     x=np.array([[0.,0.],[10.,0.],[5.,10.]]);y=np.array([4.,3.]);v=np.ones(3)*7
     assert np.isclose(idw(x,y,v,2),7); assert np.isclose(krige(x,y,v,100,.1),7)
+
+def test_project_split_and_normalization(tmp_path):
+    synthetic(tmp_path, 1000)
+    build(tmp_path, dict(CFG,split_mode='project'))
+    a=load(tmp_path)
+    for group in np.unique(a['groups']):
+        assert len(np.unique(a['split'][a['groups']==group]))==1
+    train=a['vals'][a['split']==0]
+    np.testing.assert_allclose(a['mu'], np.nanmean(train,axis=0))
+    np.testing.assert_allclose(a['sd'], np.nanstd(train,axis=0))
+    with pytest.raises(FileExistsError):
+        build(tmp_path,CFG)
+
+
+def test_zero_reference_and_constant_ratio():
+    from sdjepa.evaluate import skill_interval
+    rng=np.random.default_rng(42)
+    assert np.isnan(skill_interval(np.zeros((6,2)),rng,50)[0])
+    assert skill_interval(np.tile([1.,2.],(6,1)),rng,50)==(.5,.5,.5,50)
+
+
+def test_crs_must_be_verified(tmp_path):
+    import pytest
+    from sdjepa.data import prepare
+    with pytest.raises(ValueError,match='source_crs'):
+        prepare(tmp_path,{'longitude':['LON'],'latitude':['LAT']})
+
+
+def test_padding_cannot_affect_prediction():
+    model=SDJEPA(h=32)
+    mask=torch.ones(2,3,6)
+    ctx=torch.randn(2,3,6)
+    rel=torch.randn(2,3,3)
+    valid=torch.tensor([[True,True,False]]*2)
+    pred=model(ctx,mask,rel,valid)[1]
+    ctx[:,2]+=100
+    rel[:,2]-=100
+    torch.testing.assert_close(pred,model(ctx,mask,rel,valid)[1])

@@ -1,0 +1,153 @@
+"""Bounded, sequential synthetic smoke gate. Invoke through run_smoke.py."""
+import json
+import re
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+import modal
+
+app = modal.App('sd-jepa-geodata-ai-smoke')
+volume = modal.Volume.from_name('sd-jepa-geodata-ai-data',create_if_missing=True)
+base = Path('/vol/sdjepa/runs')
+src = Path(__file__).resolve().parent
+image = (modal.Image.debian_slim(python_version='3.11')
+         .apt_install('libgomp1')
+         .pip_install('numpy==1.26.4','pandas==2.2.3','scipy==1.14.1','pyproj==3.7.0',
+                      'requests==2.32.3','torch==2.5.1','pytest==8.3.4','matplotlib==3.9.3')
+         .add_local_python_source('sdjepa')
+         .add_local_file(src/'tests/test_pipeline.py','/root/tests/test_pipeline.py')
+         .add_local_file(src/'configs/smoke.json','/root/configs/smoke.json'))
+options = dict(image=image,volumes={'/vol':volume},cpu=(2,2),memory=(8192,8192),
+               max_containers=1,retries=0,scaledown_window=5,timeout=600,startup_timeout=300,
+               env={'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1','MKL_NUM_THREADS':'1'})
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def run_path(name):
+    if not re.fullmatch('smoke-[a-z0-9-]{1,50}',name):
+        raise ValueError('Invalid synthetic run ID')
+    volume.reload()
+    return base/name
+
+
+def verify_config(p, digest):
+    from sdjepa.data import checksum
+    if checksum(p/'config.json','sha256') != digest:
+        raise RuntimeError('Config changed')
+    doc = json.loads((p/'config.json').read_text())
+    for file,sha in doc['inputs'].items():
+        if checksum(p/file,'sha256')!=sha:
+            raise RuntimeError(f'Input changed: {file}')
+    if not doc['synthetic']:
+        raise RuntimeError('Synthetic only')
+    return doc['config']
+
+
+@app.function(**options)
+def prepare(name, revision):
+    import subprocess
+    import importlib.metadata as md
+    from sdjepa.data import synthetic, checksum, save_json
+    from sdjepa.split import build
+    from sdjepa.benchmark import baseline
+    start = time.monotonic()
+    p = run_path(name)
+    p.mkdir(parents=True,exist_ok=False)
+    save_json(p/'environment.json',dict(start=now(),revision=revision,python=sys.version,
+              packages={d.name:d.version for d in md.distributions()}))
+    test = subprocess.run([sys.executable,'-m','pytest','-q','/root/tests/test_pipeline.py'],
+                          cwd='/root',capture_output=True,text=True,timeout=150)
+    (p/'tests.txt').write_text(test.stdout+test.stderr)
+    print(test.stdout, test.stderr)
+    volume.commit()
+    test.check_returncode()
+    cfg = json.loads(Path('/root/configs/smoke.json').read_text())
+    synthetic(p,n=2500,seed=7)
+    summary = build(p,cfg)
+    inputs = {file:checksum(p/file,'sha256') for file in
+              ['prepared/sites.csv','prepared/manifest.json','splits/episodes.npz','splits/manifest.csv']}
+    save_json(p/'config.json',dict(synthetic=True,generator_seed=7,config=cfg,inputs=inputs,revision=revision))
+    digest = checksum(p/'config.json','sha256')
+    volume.commit()
+    baseline(p,cfg)
+    result = dict(tests=test.stdout.strip().splitlines()[-1],split=summary,sha256=digest,
+                  elapsed_s=time.monotonic()-start,finished=now())
+    save_json(p/'cpu.json',result)
+    volume.commit()
+    return result
+
+
+@app.function(**options,gpu='L4')
+def neural(name,digest):
+    start = time.monotonic()
+    import torch
+    from sdjepa.train import train, MODES
+    from sdjepa.data import save_json
+    p = run_path(name)
+    cfg = verify_config(p,digest)
+    if not (p/'cpu.json').is_file() or (p/'models').exists():
+        raise RuntimeError('Require a new, CPU-validated run')
+    gpu = torch.cuda.get_device_name()
+    if 'L4' not in gpu or torch.cuda.device_count()!=1:
+        raise RuntimeError(gpu)
+    results = []
+    for mode in MODES:
+        results.append(train(p,cfg,mode,volume.commit))
+        print(results[-1])
+    torch.cuda.synchronize()
+    result = dict(device=gpu,torch=torch.__version__,cuda=torch.version.cuda,
+                  modes=results,elapsed_s=time.monotonic()-start,finished=now())
+    save_json(p/'gpu.json',result)
+    volume.commit()
+    return result
+
+
+@app.function(**options)
+def score(name,digest):
+    import numpy as np
+    import pandas as pd
+    from sdjepa.data import checksum,save_json
+    from sdjepa.evaluate import evaluate
+    from sdjepa.figures import render
+    from sdjepa.train import MODES
+    p = run_path(name)
+    cfg = verify_config(p,digest)
+    if not (p/'gpu.json').is_file():
+        raise RuntimeError('GPU stage incomplete')
+    warnings = []
+    for mode in MODES:
+        model = p/'models'/mode
+        hist = pd.read_csv(model/'history.csv')
+        if not np.isfinite(hist.select_dtypes('number')).all().all():
+            raise RuntimeError(f'Nonfinite training history: {mode}')
+        if json.loads((model/'runtime.json').read_text())['latent_std_warning']:
+            warnings.append(mode)
+        for file in ('best.pt','last.pt'):
+            if not (model/file).stat().st_size:
+                raise RuntimeError('Missing checkpoint')
+    summary = evaluate(p,cfg)
+    render(p)
+    summary['low_dispersion'] = warnings
+    summary['finished'] = now()
+    save_json(p/'result.json',summary)
+    files = {str(f.relative_to(p)):checksum(f,'sha256') for f in p.rglob('*') if f.is_file()}
+    save_json(p/'artifacts.json',files)
+    volume.commit()
+    return summary,checksum(p/'artifacts.json','sha256')
+
+
+@app.function(**options)
+def verify(name,digest):
+    from sdjepa.data import checksum
+    p = run_path(name)
+    if checksum(p/'artifacts.json','sha256')!=digest:
+        raise RuntimeError('Artifact manifest changed')
+    files = json.loads((p/'artifacts.json').read_text())
+    for path,sha in files.items():
+        if checksum(p/path,'sha256')!=sha:
+            raise RuntimeError(f'Persistence check failed: {path}')
+    return dict(verified=len(files),svg=sum(f.endswith('.svg') for f in files),path=str(p))

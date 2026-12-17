@@ -29,7 +29,7 @@ def predict(a,i,g,t,method,params):
     return float(max(p,0) if t==0 else np.clip(p,0,50))
 
 def baseline(root,cfg):
-    a=load(root); root=Path(root); out=root/'baseline'; out.mkdir(exist_ok=True); start=time.monotonic(); rng=np.random.default_rng(cfg['seed']); vi,vg=episodes(a,cfg,1)
+    a=load(root); root=Path(root); out=root/'baseline'; out.mkdir(exist_ok=False); start=time.monotonic(); rng=np.random.default_rng(cfg['seed']); vi,vg=episodes(a,cfg,1)
     # Bound validation search; sample paired episodes once. Hyperparameters per output, no test access.
     pick=rng.choice(len(vi),min(400,len(vi)),replace=False); vi,vg=vi[pick],vg[pick]
     candidates={'idw':[(1.,),(2.,),(3.,)],'kriging':list(itertools.product([50.,200.,800.,2000.],[.01,.15,.5])), 'anisotropic_kriging':list(itertools.product([200.,800.],[.05,.3],[2.,4.],[0.,np.pi/4,np.pi/2]))}
@@ -51,4 +51,4 @@ def baseline(root,cfg):
 
 def record(a,i,g,t,method,p):
     ix=a['contexts'][i,g]; ix=ix[ix>=0]; supported=np.isfinite(a['vals'][ix,t]); nearest=float(a['distances'][i,g,0]); target_dist=float(np.min(a['distances'][i,g,:len(ix)][supported])) if supported.any() else np.nan
-    return {'row':int(i),'split':int(a['split'][i]),'block':str(a['blocks'][i]),'gap_m':int(a['gaps'][g]),'nearest_m':nearest,'target_nearest_m':target_dist,'target':TARGETS[t],'truth':float(a['vals'][i,t]),'method':method,'pred':float(p)}
+    return {'row':int(i),'split':int(a['split'][i]),'block':str(a['blocks'][i]),'cluster':str(a['groups'][i]),'neighbors':int(len(ix)),'target_neighbors':int(supported.sum()),'gap_m':int(a['gaps'][g]),'nearest_m':nearest,'target_nearest_m':target_dist,'target':TARGETS[t],'truth':float(a['vals'][i,t]),'method':method,'pred':float(p)}

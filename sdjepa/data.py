@@ -32,10 +32,11 @@ def acquire(root):
             tmp=dest.with_suffix('.part')
             with requests.get(item['links']['self'],stream=True,timeout=(30,180)) as resp:
                 resp.raise_for_status()
-                with open(tmp,'wb') as f: shutil.copyfileobj(resp.raw,f)
+                with open(tmp,'wb') as f:
+                    for part in resp.iter_content(1024*1024): f.write(part)
             if checksum(tmp,algo)!=expected: raise ValueError(f'Checksum mismatch {name}')
             tmp.replace(dest)
-        inventory.append({'file':name,'bytes':dest.stat().st_size,'checksum':item['checksum']})
+        inventory.append({'file':name,'bytes':dest.stat().st_size,'checksum':item['checksum'],'sha256':checksum(dest,'sha256')})
     save_json(raw/'manifest.json',inventory)
     return audit(root)
 
@@ -43,35 +44,37 @@ def audit(root):
     raw=Path(root)/'raw'; out={}
     for f in sorted(raw.glob('*.csv')):
         d=pd.read_csv(f,nrows=1000,encoding='utf-8-sig',low_memory=False)
-        out[f.name]={'columns':list(d.columns),'sample_dtypes':d.dtypes.astype(str).to_dict(), 'sample_missing':{c:int(d[c].isna().sum()+(d[c].astype(str)=='-999').sum()) for c in d}, 'qc_values':{c:d[c].astype(str).value_counts().head(20).to_dict() for c in d if c.upper() in ['STRE','LRE','SRE','VRE']}}
+        out[f.name]={'columns':list(d.columns),'sample_dtypes':d.dtypes.astype(str).to_dict(), 'sample_missing':{c:int(d[c].isna().sum()+(pd.to_numeric(d[c],errors='coerce')==-999).sum()) for c in d}, 'qc_values':{c:d[c].astype(str).value_counts().head(20).to_dict() for c in d if c.upper() in ['STRE','LRE','SRE','VRE']}}
     save_json(Path(root)/'audit'/'headers.json',out); return out
 
 def resolve(df, aliases, required=True):
-    names={str(c).strip().upper():c for c in df.columns}
+    normalized = [str(c).strip().upper() for c in df.columns]
+    if len(set(normalized)) != len(normalized):
+        raise ValueError("Ambiguous column names after normalization")
+    names = dict(zip(normalized, df.columns))
     matches=list(dict.fromkeys(names[a.upper()] for a in aliases if a.upper() in names))
     if len(matches)==1:return matches[0]
     if not matches and not required:return None
     raise ValueError(f'Ambiguous or absent mapping: {aliases}; matches={matches}. Review audit/headers.json; explicitly edit schema.')
 
 def prepare(root,schema):
+    if not schema.get('source_crs') or schema.get('coordinate_fields') not in ('longitude_latitude', 'xy'):
+        raise ValueError('Require audited source_crs and coordinate_fields before real preparation')
     root=Path(root); raw=root/'raw'; paths=list(raw.glob('*_site_*.csv'))
     if len(paths)!=1: raise ValueError('Expected exactly one site CSV')
-    df=pd.read_csv(paths[0],low_memory=False,encoding='utf-8-sig'); n0=len(df)
+    df=pd.read_csv(paths[0],dtype=str,encoding='utf-8-sig'); n0=len(df)
     get=lambda key: df[resolve(df,schema[key])]
     num=lambda key: pd.to_numeric(get(key),errors='coerce').replace(-999,np.nan)
     qc=get('site_qc').fillna('UNKNOWN').astype(str).str.strip()
     # Conservative pilot subset: valid or corrected coordinates, zero recorded layer/SPT/VS errors.
     ok=qc.isin(['O','C']) & (num('layer_errors')==0) & (num('spt_errors')==0) & (num('vs_errors')==0)
-    lon=resolve(df,schema['longitude'],False); lat=resolve(df,schema['latitude'],False)
-    if lon and lat:
-        xx=pd.to_numeric(df[lon],errors='coerce'); yy=pd.to_numeric(df[lat],errors='coerce'); ok &= xx.between(124,132)&yy.between(32,40); crs='EPSG:4326'
-    else:
-        if not schema['source_crs']: raise ValueError('Projected coordinates require explicitly verified source_crs; do not guess.')
-        xx=num('x'); yy=num('y'); crs=schema['source_crs']
+    crs = schema['source_crs']
+    keys = ('longitude', 'latitude') if schema['coordinate_fields']=='longitude_latitude' else ('x','y')
+    xx, yy = map(num, keys)
     x,y=Transformer.from_crs(crs,'EPSG:5179',always_xy=True).transform(xx.to_numpy(),yy.to_numpy())
     invlon,invlat=Transformer.from_crs('EPSG:5179','EPSG:4326',always_xy=True).transform(x,y)
     ok &= np.isfinite(x)&np.isfinite(y)&(invlon>=124)&(invlon<=132)&(invlat>=32)&(invlat<=40)
-    sid=get('site_id'); pid=get('project_id'); ok &= sid.notna()&pid.notna()&~sid.astype(str).isin(['-999',''])&~pid.astype(str).isin(['-999',''])
+    sid=get('site_id').str.strip(); pid=get('project_id').str.strip(); ok &= sid.notna()&pid.notna()&~sid.astype(str).isin(['-999',''])&~pid.astype(str).isin(['-999',''])
     result=pd.DataFrame({'site_id':sid.astype(str),'project_id':pid.astype(str),'x':x,'y':y,'BRDPG':num('bedrock')})
     result.loc[result.BRDPG<0,'BRDPG']=np.nan
     for name,aliases in schema['spt_averages'].items():
@@ -79,7 +82,7 @@ def prepare(root,schema):
     result=result.loc[ok].copy(); result=result[result[TARGETS].notna().any(axis=1)]
     # Do not use site IDs as features. Fail on conflicting duplicate IDs; collapse identical coordinates conservatively.
     if result.site_id.duplicated().any(): raise ValueError('Duplicate site identifiers require manual relational-key audit.')
-    result=result.sort_values('site_id').drop_duplicates(['x','y']).reset_index(drop=True)
+    if result.duplicated(['x','y']).any(): raise ValueError('Coincident sites require a documented duplicate policy.')
     if len(result)<100: raise ValueError('Insufficient usable sites; inspect QC and schema')
     out=root/'prepared'; out.mkdir(exist_ok=True); result.to_csv(out/'sites.csv',index=False)
     report={'raw_sites':n0,'pilot_sites':len(result),'target_counts':result[TARGETS].count().to_dict(),'crs':'EPSG:5179','source_crs':crs,'schema':schema,'sha256':checksum(out/'sites.csv','sha256'),'note':'Strict pilot QC, not intended to reproduce published 224965 count. Bedrock missing is not zero; SPT means are source-defined.'}
