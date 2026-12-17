@@ -105,3 +105,46 @@ def fit(run,prev,digest,rev):
     info=train(data,tuning,c,out,volume.commit,'cuda')
     return seal(out,rev,dict(check=digest,device=torch.cuda.get_device_name(),torch=str(torch.__version__),
                              seconds=time.monotonic()-start,**info))
+
+@app.function(**opts)
+def score(run,prev,digest,rev):
+    from sdjepa.study import paths
+    from sdjepa.residual_score import score as assess,figures
+    from sdjepa.corridor import sha
+    from zipfile import ZipFile,ZIP_DEFLATED
+    root=path(run)
+    assert prev=='fit'
+    fit_doc=load(root/'fit',digest)
+    check_hash=fit_doc['summary']['check']
+    load(root/'check',check_hash)
+    c=json.loads((root/'check/config.json').read_text())
+    out=root/('score-'+rev[:10])
+    out.mkdir()
+    tests(out)
+    info=assess(paths(base,c),c,root/'fit',out)
+    figures(out)
+    zpath=out/'residual.zip'
+    with ZipFile(zpath,'x',compression=ZIP_DEFLATED) as z:
+        for f in sorted(out.iterdir()):
+            if f.name not in ('points_private.csv','residual.zip'):
+                z.write(f,'results/'+f.name)
+        for f in ['check/manifest.json','fit/manifest.json','check/config.json','check/tests.txt',
+                  'check/environment.json','fit/history.csv']:
+            z.write(root/f,f)
+    return seal(out,rev,dict(check=check_hash,fit=digest,export=sha(zpath),**info))
+
+
+@app.function(**opts)
+def verify(run,prev,digest,rev):
+    from zipfile import ZipFile
+    root=path(run)
+    assert prev=='score'
+    out=root/('score-'+rev[:10])
+    doc=load(out,digest)
+    count=len(doc['files'])
+    for stage in ['check','fit']:
+        count+=len(load(root/stage,doc['summary'][stage])['files'])
+    with ZipFile(out/'residual.zip') as z:
+        assert z.testzip() is None
+        assert not any('private' in key or key.endswith(('.pt','.npz')) for key in z.namelist())
+    return dict(files=count,export=doc['summary']['export'])
