@@ -202,7 +202,7 @@ def review(p,root,c,out):
     save_json(out/'calibration.json',cal)
     threshold(val[val.sides==2],'euclidean_span_m').to_csv(out/'distance_targets.csv',index=False)
     by=[]
-    for k,part in test[test.sides==2].groupby(np.floor(test.euclidean_span_m/100).astype(int)):
+    for k,part in test[test.sides==2].groupby(np.floor(test.loc[test.sides==2,"euclidean_span_m"]/100).astype(int)):
         err=(part.idw-part.truth)**2
         by.append(dict(from_m=100*k,sites=len(part),projects=part.project.nunique(),
                     idw_rmse=np.sqrt(err.mean()),sdjepa_rmse=np.sqrt(((part.sdjepa-part.truth)**2).mean()),

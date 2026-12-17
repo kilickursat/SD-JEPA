@@ -86,13 +86,14 @@ def continue_study(run,prev,digest,rev,name):
     expected={'develop':'audit','check':'develop','fit':'check','review':'fit','freeze':'review','evaluate':'freeze'}[name]
     if prev!=expected:
         raise ValueError('Stage out of order')
+    prev='review2' if prev=='review' else prev
     meta=load(root/prev,digest)
     chain={**meta['summary'].get('chain',{}),prev:digest}
     for sub,h in chain.items():
         if sub!=prev:
             load(root/sub,h)
     c=json.loads((root/'audit/config.json').read_text())
-    out=root/name
+    out=root/('review2' if name=='review' else name)
     out.mkdir(exist_ok=False)
     return root,out,c,chain
 
