@@ -150,3 +150,21 @@ def review(run,prev,digest,rev):
     tests(out)
     r=run_review(paths(base,c),root,c,out)
     return seal(out,rev,dict(chain=chain,**r))
+
+@app.function(**dict(opts,memory=(12288,12288)))
+def freeze(run,prev,digest,rev):
+    from sdjepa.holdout import forecast
+    root,out,c,chain=continue_study(run,prev,digest,rev,'freeze')
+    tests(out)
+    stats=forecast(base,root,c,out)
+    return seal(out,rev,dict(chain=chain,**stats))
+
+
+@app.function(**opts)
+def evaluate(run,prev,digest,rev):
+    from sdjepa.holdout import evaluate as final
+    root,out,c,chain=continue_study(run,prev,digest,rev,'evaluate')
+    assert json.loads((root/'freeze/manifest.json').read_text())['revision']==rev
+    assert (root/'freeze/tests.txt').exists()
+    stats=final(base,root,c,out)
+    return seal(out,rev,dict(chain=chain,**stats))
