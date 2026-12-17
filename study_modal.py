@@ -139,3 +139,13 @@ def fit(run,prev,digest,rev):
         del data
     return seal(out,rev,dict(chain=chain,device=torch.cuda.get_device_name(0),
                 torch=str(torch.__version__),tasks=result,elapsed=time.monotonic()-start))
+
+
+@app.function(**opts)
+def review(run,prev,digest,rev):
+    from sdjepa.study_metrics import review as run_review
+    from sdjepa.study import paths
+    root,out,c,chain=continue_study(run,prev,digest,rev,'review')
+    tests(out)
+    r=run_review(paths(base,c),root,c,out)
+    return seal(out,rev,dict(chain=chain,**r))
