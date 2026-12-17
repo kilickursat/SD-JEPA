@@ -52,7 +52,7 @@ def flank_indices(s, center, length, c, transverse=None):
     return ids
 
 
-def choose_windows(d, lines, c):
+def choose_windows(d, lines, c, assign_roles=True):
     # Only positions, identifiers and prior development membership may enter.
     rng = np.random.default_rng(c['split_seed'])
     z = lines.merge(d[['site_id','project_id','x','y']].reset_index(), on='site_id', validate='1:1')
@@ -93,6 +93,8 @@ def choose_windows(d, lines, c):
         chosen.append(dict(project=project, g=g, center=point, queries=queries, support=support,
                            s=dict(zip(idx,delta)), offset=dict(zip(idx,t)), geometric_sides=best,
                            buffer=idx[(abs(delta)>length/2)&(abs(delta)<=length/2+c['buffer_m'])]))
+    if not assign_roles:
+        return chosen
     for g in range(len(c['gaps_m'])):
         orders = rng.permutation([i for i,m in enumerate(chosen) if m['g']==g])
         cut = int(round(len(orders)*c['validation_fraction']))
