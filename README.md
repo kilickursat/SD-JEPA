@@ -1,7 +1,7 @@
 # SD-JEPA | Modal-first research implementation
 
 **Target journal:** Elsevier, *Geodata and AI* (ISSN 3050-483X).  
-**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. See [the exploratory pilot report](docs/pilot/RUN_REPORT.md) for the L40S experiment. No experimental superiority is claimed.
+**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. See [the exploratory pilot report](docs/pilot/RUN_REPORT.md) for the L40S experiment. The [Phase 3 report](docs/phase3/RUN_REPORT.md) covers five spatial folds, five seeds and the coordinate-only corridor audit. SD-JEPA beat IDW and selected kriging on observed bedrock depth across all five development folds. The supervised spatial control had slightly lower pooled RMSE. The reserve remains unscored.
 
 ## Objective
 
@@ -74,6 +74,23 @@ The default limits are 1,800 seconds per CPU call, 3,600 seconds for all GPU tra
 
 Each real pilot is exploratory. The six distances are radial exclusion thresholds in metres, not actual borehole spacing along a tunnel. Keep this test separate from subsequent independent geographic evaluations.
 
+### Phase 3A · Geographic development validation and 3B · Feasibility
+
+Read the [design](docs/phase3/PLAN.md) and [run report](docs/phase3/RUN_REPORT.md) before using this workflow. The active Modal profile must resolve to qwen35-9b/main. Use a clean checkout. The pilot on the named Volume supplies a hash-verified cohort and prior split. All observed values and row-level artifacts remain on Modal. The frozen reserve is for future protocol design only. Do not evaluate it in development.
+
+Historical stage order for a separately approved new experiment follows. Run each stage once. The first command generates a new ID and returns the SHA-256 digest of the frozen development manifest. Set RUN and FREEZE to those values for the four dependent commands. Set ARTIFACTS to the SHA-256 returned by scoring. See [the execution record](docs/phase3/REPRODUCE.md) for commands and hashes. Keep the same code revision for the numerical tests and accelerator job. Check current rates, user authorization and remaining budget before a repeat. Each stage has a single writer, no configured retry and a 30-minute CPU timeout or a two-hour L40S timeout.
+
+```bash
+python run_phase3.py prepare
+python run_phase3.py baselines --run "$RUN" --digest "$FREEZE"
+python run_phase3.py check_fit --run "$RUN" --digest "$FREEZE"
+python run_phase3.py fit --run "$RUN" --digest "$FREEZE"
+python run_phase3.py score --run "$RUN" --digest "$FREEZE"
+python run_phase3.py verify --run "$RUN" --digest "$ARTIFACTS"
+```
+
+`foldN/neural/best.pt` stores one stack of independently selected states. Use `keys` to map the leading dimension to (seed, mode). Slice every tensor of `weights` at the matching index and load into the corresponding pilot SDJEPA class. Disable spatial attention for the no-distance variants. The current checkpoint is replaced every epoch within a job. Existing completed fold directories are protected from retraining. Restoring a partially interrupted training stage automatically is not supported.
+
 ## Persistent storage
 
 Volume: `sd-jepa-geodata-ai-data`; mount `/vol`; base `/vol/sdjepa`.
@@ -83,7 +100,10 @@ sources/19777659/raw/         checksum-verified CSVs, metadata and manifest
 sources/19777659/audit/       sample headers, full profiles and checks
 reports/                      source archives and reports
 runs/<run_id>/
-  config.json                frozen split config and episode checksum
+  frozen.json                Phase 3 partition, reserve and fold checksums
+  foldN/                     Phase 3 episodes, conventional and neural results
+  results-<revision>/        Phase 3 aggregate tables and plots
+  config.json                run configuration
   environment.json           revision and Python packages
   artifacts.json             output checksums
   prepared/                  derived data and manifest
@@ -104,7 +124,8 @@ Data stay in Modal Volume; raw files never need to pass through the controller. 
 - Lightweight masked whole-borehole JEPA prototype (EMA encoder, spatial attention bias, variance penalty); direct supervised and no-distance ablations; downstream continuous targets.
 - RMSE, MAE, bias, relative skill with spatial-block bootstrap, prediction coverage and descriptive validation-calibrated residual intervals. Not a probabilistic latent world model yet.
 - Modal CPU/GPU jobs, checkpoint and result persistence, plot generation.
+- Five-fold spatial development validation, five neural training seeds, 10 km paired block intervals and a label-blind virtual corridor feasibility audit.
 
 ## What must be completed for submission
 
-See `docs/RESEARCH_PROTOCOL.md` and `docs/JOURNAL_PLAN.md`. Full-depth geological layer/SPT harmonization, indicator kriging, genuine contiguous corridor masking, external or independent hard-rock validation, multiple seeds and nested geographic evaluation, more robust uncertainty, matched compute ablations, full provenance and journal requirements are **not yet implemented or validated**. Do not claim a tunnel-chainage result from radial masking alone. The goal is scientific evidence, not a predetermined win.
+See [the research protocol](docs/RESEARCH_PROTOCOL.md) and [journal plan](docs/JOURNAL_PLAN.md). Remaining work includes a contiguous corridor prediction experiment with nonoverlapping masks, multivariate controls, compute-matched ablations, layer and depth-specific SPT harmonization, indicator kriging for lithology, calibrated uncertainty, final protocol freeze, independent evaluation and publication checks. Real tunnel and deep hard-rock applications require independent evidence. The reserve is only a candidate pool. No final test has been conducted.
