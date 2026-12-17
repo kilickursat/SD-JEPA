@@ -1,6 +1,6 @@
 # SD-JEPA · Gate 0 · 17 December 2026 UTC
 
-**Passed on synthetic data.** Six tests passed on Modal CPU, four variants trained on a single NVIDIA L4, and a separate CPU container reloaded and verified 65 output files. Both apps stopped. Modal reported **$0.01409454** in app usage against a $5 limit. No real observations were downloaded or used during this gate.
+**Passed on synthetic data.** Six tests passed on Modal CPU, four variants trained on a single NVIDIA L4, and a separate CPU container reloaded and verified 65 output files. Both apps stopped. Modal reported **$0.01409454** for the two initial apps. A subsequent seven-test CPU check brought synthetic usage to **$0.01462493** against a $5 limit. No real observations were downloaded or used during this gate.
 
 | Stage | Modal application | Reported USD |
 |---|---|---:|
@@ -52,4 +52,4 @@ Ordinary kriging had the lowest error here. The synthetic radial task supplies n
 
 Volume `sd-jepa-geodata-ai-data`, path `/sdjepa/runs/smoke-20261217-043316-2e77cbaa/`. The SHA-256 of `artifacts.json` is `233c2fbf604bc1e46f7bb924f977f214c3248c90a59f9263466885d7062e0ca5`. Its 65 verified files include split manifests, tests, model histories, best and last checkpoints, paired predictions, coverage, skill, calibration, distance summaries, 12 SVGs and 12 PNGs. The report and source archive are separate from this manifest.
 
-The scalar pilot remains exploratory. The next gate is a separately budgeted source and license audit, with actual headers, key and CRS verification, QC and censoring review before training. Full corridor holdouts, depth profiles, categorical indicators, matched budgets, independent test regions, multiple seeds and publication tables remain open. No locked test or publication action was taken.
+The scalar pilot remains exploratory. The subsequent [source audit](docs/audit/RUN_REPORT.md) was approved and completed separately. See the [dataset card](docs/DATASET_CARD.md) for verified fields and remaining limitations. Full corridor holdouts, depth profiles, categorical indicators, matched budgets, independent test regions, multiple seeds and publication tables remain open. No locked test or publication action was taken.

@@ -1,7 +1,7 @@
 # SD-JEPA | Modal-first research implementation
 
 **Target journal:** Elsevier, *Geodata and AI* (ISSN 3050-483X).  
-**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. Real-data schema and experiments remain unverified. No experimental superiority is claimed.
+**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. Real-data training remains pending. No experimental superiority is claimed.
 
 ## Objective
 
@@ -42,15 +42,18 @@ Each of the four function calls requests a maximum of two physical CPU cores and
 
 The separate `modal_app.py` remains the exploratory stage dispatcher. Do not invoke it without an explicit stage, account check and authorization. Its real-data stages require a separate review and budget.
 
-### Stage 1: obtain and audit real data
+## Stage 1 — public data audit on Modal CPU
+
+Completed in the same Volume. Read the [dataset card](docs/DATASET_CARD.md), [audit report](docs/audit/RUN_REPORT.md), and [field mapping](configs/schema.json). Use the following commands only for a separately authorized reproduction on a fresh copy of the Volume with the same name. The controller checks the active target. Download, profile, validation and interval checks are sequential and do not fit models. The reference profile bundled with the source is used for count verification. Existing outputs for the same revision are protected against replacement.
 
 ```bash
-modal run modal_app.py --stage audit
-modal volume ls sd-jepa-geodata-ai-data /sdjepa/audit
-modal volume get sd-jepa-geodata-ai-data /sdjepa/audit/headers.json ./headers.json
+python run_audit.py download --workspace qwen35-9b --environment main
+python run_audit.py profile --workspace qwen35-9b --environment main
+python run_audit.py validate --workspace qwen35-9b --environment main
+python run_audit.py intervals --workspace qwen35-9b --environment main
 ```
 
-Only tiny audit metadata is retrieved to the controller. Verify dataset license in `/sdjepa/raw/zenodo_record.json`, citations, field dictionary, coordinate CRS, key uniqueness and QC. The schema file includes candidate aliases, **not verified actual CSV headers**. Change `configs/schema.json` to exact audited columns. Verify the source CRS even for geographic coordinates. Set source_crs and set coordinate_fields to longitude_latitude or xy after reviewing the dictionary. Do not run real preparation until this gate is satisfied. `prepare()` intentionally fails closed when an alias or CRS is ambiguous. Strict pilot QC is narrower than the published selection; record exclusions and justify them. Verify SPT range and missing-value handling from the dictionary.
+The verified source is under `/sdjepa/sources/19777659`. It includes the raw CSVs, metadata, hashes and aggregate QC. The file `profile-5d140caf65.json` supersedes the initial literal-zero diagnostic. No real-data training has been authorized. Before the next stage, agree a budget, define how to handle extreme averages and refusals, then review the duplicate-site policy and the geographic validation plan.
 
 ### Stage 2: real-data pilot (only after audit and cost approval)
 
@@ -72,9 +75,9 @@ Use a new run ID for any change to data, split, or configuration. Never tune wit
 Volume: `sd-jepa-geodata-ai-data`; mount `/vol`; base `/vol/sdjepa`.
 
 ```
-raw/                         checksum-verified source CSV and metadata
-audit/headers.json            first 1,000 rows per CSV, sample QC and missingness
-prepared/                    reusable site table and provenance
+sources/19777659/raw/         checksum-verified CSVs, metadata and manifest
+sources/19777659/audit/       sample headers, full profiles and checks
+reports/                      source archives and reports
 runs/<run_id>/
   config.json                frozen split config and episode checksum
   environment.json           smoke revision and Python packages
@@ -100,4 +103,4 @@ Data stay in Modal Volume; raw files never need to pass through the controller. 
 
 ## What must be completed for submission
 
-See `docs/RESEARCH_PROTOCOL.md` and `docs/JOURNAL_PLAN.md`. Real CSV mapping, full-depth geological layer/SPT harmonization, indicator kriging, genuine contiguous corridor masking, external or independent hard-rock validation, multiple seeds and nested geographic evaluation, more robust uncertainty, matched compute ablations, full provenance and journal requirements are **not yet implemented or validated**. Do not claim a tunnel-chainage result from radial masking alone. The goal is scientific evidence, not a predetermined win.
+See `docs/RESEARCH_PROTOCOL.md` and `docs/JOURNAL_PLAN.md`. Full-depth geological layer/SPT harmonization, indicator kriging, genuine contiguous corridor masking, external or independent hard-rock validation, multiple seeds and nested geographic evaluation, more robust uncertainty, matched compute ablations, full provenance and journal requirements are **not yet implemented or validated**. Do not claim a tunnel-chainage result from radial masking alone. The goal is scientific evidence, not a predetermined win.
