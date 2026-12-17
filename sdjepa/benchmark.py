@@ -26,7 +26,7 @@ def predict(a,i,g,t,method,params):
     if len(ix)==0:return np.nan
     x=a['xy'][ix]; y=a['xy'][i]; v=a['vals'][ix,t].astype(float)
     p=idw(x,y,v,*params) if method=='idw' else krige(x,y,v,*params)
-    return float(max(p,0) if t==0 else np.clip(p,0,50))
+    return float(max(p,0) if t==0 else np.clip(p,0,float(a['spt_upper'])))
 
 def baseline(root,cfg):
     a=load(root); root=Path(root); out=root/'baseline'; out.mkdir(exist_ok=False); start=time.monotonic(); rng=np.random.default_rng(cfg['seed']); vi,vg=episodes(a,cfg,1)

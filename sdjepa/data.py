@@ -1,6 +1,5 @@
-import hashlib, json, shutil
+import hashlib, json
 from pathlib import Path
-import requests
 import numpy as np
 import pandas as pd
 from pyproj import Transformer
@@ -17,28 +16,6 @@ def checksum(path, algo='md5'):
     with open(path,'rb') as f:
         for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
     return h.hexdigest()
-
-def acquire(root):
-    raw=Path(root)/'raw'; raw.mkdir(parents=True, exist_ok=True)
-    r=requests.get(f'https://zenodo.org/api/records/{RECORD}',timeout=60); r.raise_for_status(); meta=r.json()
-    save_json(raw/'zenodo_record.json',meta)
-    files=[f for f in meta['files'] if f['key'].lower().endswith('.csv')]
-    if not files: raise RuntimeError('No CSV in record; inspect repository metadata.')
-    inventory=[]
-    for item in files:
-        name=item['key']; assert Path(name).name==name
-        dest=raw/name; algo,expected=item['checksum'].split(':',1)
-        if not dest.exists() or checksum(dest,algo)!=expected:
-            tmp=dest.with_suffix('.part')
-            with requests.get(item['links']['self'],stream=True,timeout=(30,180)) as resp:
-                resp.raise_for_status()
-                with open(tmp,'wb') as f:
-                    for part in resp.iter_content(1024*1024): f.write(part)
-            if checksum(tmp,algo)!=expected: raise ValueError(f'Checksum mismatch {name}')
-            tmp.replace(dest)
-        inventory.append({'file':name,'bytes':dest.stat().st_size,'checksum':item['checksum'],'sha256':checksum(dest,'sha256')})
-    save_json(raw/'manifest.json',inventory)
-    return audit(root)
 
 def audit(root):
     raw=Path(root)/'raw'; out={}
@@ -63,6 +40,8 @@ def audited_sites(root,schema):
         raise ValueError('Require audited source_crs and coordinate_fields before real preparation')
     raw=Path(root)/'raw'
     manifest=json.loads((raw/'manifest.json').read_text())
+    if {item['file']:item['sha256'] for item in manifest['files']}!=schema['sha256']:
+        raise ValueError('Raw inventory differs from the audited release')
     paths={}
     for item in manifest['files']:
         path=raw/item['file']

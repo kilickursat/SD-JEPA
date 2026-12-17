@@ -151,3 +151,20 @@ def verify(name,digest):
         if checksum(p/path,'sha256')!=sha:
             raise RuntimeError(f'Persistence check failed: {path}')
     return dict(verified=len(files),svg=sum(f.endswith('.svg') for f in files),path=str(p))
+
+
+@app.function(**options)
+def regression(revision):
+    import subprocess
+    from sdjepa.data import save_json
+    result = subprocess.run([sys.executable,'-m','pytest','-q','/root/tests/test_pipeline.py'],
+                            cwd='/root',capture_output=True,text=True,timeout=150)
+    print(result.stdout,result.stderr)
+    filename=base.parent/'reports'/f'tests-{revision}.json'
+    if filename.exists():
+        raise FileExistsError(filename)
+    save_json(filename,dict(revision=revision,finished=now(),returncode=result.returncode,
+                           stdout=result.stdout,stderr=result.stderr))
+    volume.commit()
+    result.check_returncode()
+    return result.stdout

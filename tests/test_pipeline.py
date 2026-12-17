@@ -57,3 +57,12 @@ def test_padding_cannot_affect_prediction():
     ctx[:,2]+=100
     rel[:,2]-=100
     torch.testing.assert_close(pred,model(ctx,mask,rel,valid)[1])
+
+
+def test_average_upper_bound_is_synthetic_only():
+    from sdjepa.benchmark import predict
+    a = dict(contexts=np.array([[[1,2]]]),xy=np.array([[0.,0.],[1.,1.],[1.,-1.]]),
+             vals=np.array([[0.,0.],[0.,100.],[0.,100.]]),spt_upper=np.inf)
+    for method,params in [('idw',(2.,)),('kriging',(50.,.1))]:
+        assert np.isclose(predict(a,0,0,1,method,params),100.)
+        assert np.isclose(predict(dict(a,spt_upper=50.),0,0,1,method,params),50.)

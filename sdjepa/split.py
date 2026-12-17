@@ -29,7 +29,7 @@ def build(root,cfg):
             valid=(dist>=max(float(g),1.0))&(ids!=i); idx=ids[valid][:k]; dd=dist[valid][:k]; contexts[i,j,:len(idx)]=idx; distances[i,j,:len(idx)]=dd
     assert np.all(split[contexts[contexts>=0]]==0)
     root=Path(root); p=root/'splits'; p.mkdir(exist_ok=False); d.assign(split=split,block=blocks).to_csv(p/'manifest.csv',index=False)
-    np.savez_compressed(p/'episodes.npz',xy=xy,vals=vals,split=split,blocks=blocks,groups=groups.astype(str),mu=mu,sd=sd,contexts=contexts,distances=distances,gaps=gaps)
+    np.savez_compressed(p/'episodes.npz',spt_upper=float(cfg.get("spt_upper",np.inf)),xy=xy,vals=vals,split=split,blocks=blocks,groups=groups.astype(str),mu=mu,sd=sd,contexts=contexts,distances=distances,gaps=gaps)
     report={'excluded_near_duplicates':int(len(excluded)),'counts':{str(i):int(sum(split==i)) for i in range(3)},'eligible':{str(s):{str(g):int(np.sum((split==s)&((contexts[:,j]>=0).sum(1)>=cfg['min_neighbors']))) for j,g in enumerate(gaps)} for s in range(3)},'meaning':'gap is minimum radial query-to-visible-borehole distance, not chainage spacing; corridor extension required for manuscript'}; save_json(p/'summary.json',report); return report
 
 def load(root): return dict(np.load(Path(root)/'splits/episodes.npz',allow_pickle=False))

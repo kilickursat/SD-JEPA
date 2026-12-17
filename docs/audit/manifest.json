@@ -1,0 +1,38 @@
+{
+  "files": [
+    {
+      "file": "koreageotechdb_layer_v1.0.csv",
+      "bytes": 155685906,
+      "checksum": "md5:b5964513a3021843fd35c9e4b59b50aa",
+      "sha256": "1bc5b9d0de906792ed787576b07d8725777288757682881c0fd3bbe62cc53fed"
+    },
+    {
+      "file": "koreageotechdb_vs_v1.0.csv",
+      "bytes": 1834624,
+      "checksum": "md5:b11ef05ec0df89c0975bb4f8269399ed",
+      "sha256": "c05995e28fd7ae108b8cd4fc5c881c95f49179aa8e3695e892d58cd634980062"
+    },
+    {
+      "file": "koreageotechdb_project_v1.0.csv",
+      "bytes": 1266623,
+      "checksum": "md5:1979c1a2edeab1d19f5b5cd0ecf44d80",
+      "sha256": "178251976f68d99f75a086184d119f7657d5875d1edd35191af8cc3a709fede3"
+    },
+    {
+      "file": "koreageotechdb_spt_v1.0.csv",
+      "bytes": 129821767,
+      "checksum": "md5:75837d7b7e40d42774b6ba65831cc14b",
+      "sha256": "91fd3623c56ca2cb8d76f092c86f3ac4cc87c192e97bf41c6f501f7c369a614f"
+    },
+    {
+      "file": "koreageotechdb_site_v1.0.csv",
+      "bytes": 160281093,
+      "checksum": "md5:d725f2783c2c9e74ebe789216215291e",
+      "sha256": "6336bd050e5e36870a8efd5c16e2f1a86277172bd18aa7dc1956893bfe344d07"
+    }
+  ],
+  "revision": "d38606a0e186709b7245219e04dc9d4e5e6c19c6",
+  "record_sha256": "8167349895def8d80306ea6931a91e5f6d382ceb7e5ccb576acf59d837a88b21",
+  "finished": "2026-12-17T04:41:00.561825+00:00",
+  "seconds": 59.970775487
+}

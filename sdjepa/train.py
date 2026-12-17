@@ -55,7 +55,7 @@ def train(root,cfg,mode,commit=lambda:None,device='cuda'):
         for split in [1,2]:
             ids,gs=episodes(a,cfg,split)
             for j in range(0,len(ids),cfg['batch']):
-                i,g=ids[j:j+cfg['batch']],gs[j:j+cfg['batch']]; ctx,m,rel,valid,y,ym=batch(a,i,g,device); _,p=model(ctx,m,rel,valid); p=p.cpu().numpy()*a['sd']+a['mu']; p[:,0]=np.maximum(p[:,0],0); p[:,1:]=np.clip(p[:,1:],0,50)
+                i,g=ids[j:j+cfg['batch']],gs[j:j+cfg['batch']]; ctx,m,rel,valid,y,ym=batch(a,i,g,device); _,p=model(ctx,m,rel,valid); p=p.cpu().numpy()*a['sd']+a['mu']; p[:,0]=np.maximum(p[:,0],0); p[:,1:]=np.clip(p[:,1:],0,float(a['spt_upper']))
                 for n,(row,gi) in enumerate(zip(i,g)):
                     for t in range(len(TARGETS)):
                         if np.isfinite(a['vals'][row,t]):records.append(record(a,row,gi,t,mode,p[n,t]))

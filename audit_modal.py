@@ -10,6 +10,7 @@ vol = modal.Volume.from_name('sd-jepa-geodata-ai-data',create_if_missing=False)
 image = (modal.Image.debian_slim(python_version='3.11')
          .pip_install('numpy==1.26.4','pandas==2.2.3','pyproj==3.7.0','requests==2.32.3','duckdb==1.3.2')
          .add_local_python_source('sdjepa')
+         .add_local_file(Path(__file__).parent/'docs/audit/profile.json','/root/reference.json')
          .add_local_file(Path(__file__).parent/'configs/schema.json','/root/configs/schema.json'))
 opts = dict(image=image,volumes={'/vol':vol},cpu=(2,2),memory=(8192,8192),
             max_containers=1,scaledown_window=5,retries=0,timeout=1200,startup_timeout=180)
@@ -234,7 +235,7 @@ def validate(revision):
     from sdjepa.data import audited_sites, save_json, checksum
     import pandas as pd
     vol.reload()
-    profile_path = audit/'profile-5d140caf65.json'
+    profile_path = Path('/root/reference.json')
     if checksum(profile_path,'sha256')!='49d37afc4fcd64207edb396b06e0a213bf1c704aaca5b264e3e54cc012e77699':
         raise ValueError('Unexpected audit profile')
     expected=json.loads(profile_path.read_text())
