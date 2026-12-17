@@ -124,3 +124,49 @@ def fit(run,previous,digest,rev):
     info=train(root/'prepare',c,freeze['summary'],volume.commit,corridor_output=out)
     return seal(out,rev,dict(**doc['summary'],check=previous,check_sha=digest,device=device,
                     torch=str(torch.__version__),cuda=torch.version.cuda,elapsed=time.monotonic()-start,**info))
+
+
+@app.function(**opts)
+def score(run,previous,digest,rev):
+    from zipfile import ZipFile,ZIP_DEFLATED
+    from sdjepa.corridor_score import score as evaluate,plots
+    from sdjepa.corridor import sha
+    root,doc,freeze,out,c=stage(run,previous,digest,'score',rev)
+    info=doc['summary']
+    stages={'prepare':info['freeze'],info['baselines']:info['base_sha'],
+            info['check']:info['check_sha'],previous:digest}
+    for folder,h in stages.items():
+        load(root/folder,h)
+    if list(root.glob('score-*/manifest.json')):
+        raise ValueError('Existing scores are immutable')
+    tests(out)
+    rows=evaluate(root/'prepare',root/info['baselines'],root/previous,out,c)
+    assert rows==freeze['summary']['counts']['paired_episodes'][2]
+    plots(out)
+    archive=out/'results.zip'
+    with ZipFile(archive,'x',compression=ZIP_DEFLATED) as z:
+        for f in sorted(out.iterdir()):
+            if f!=archive:
+                z.write(f,'results/'+f.name)
+        for folder,items in [('prepare',['config.json','coverage.csv','environment.json','tests.txt']),
+                (info['baselines'],['correlation.csv','grid.csv','tests.txt']),
+                (info['check'],['tests.txt']),(previous,['complete.json','history.csv'])]:
+            for f in items+['manifest.json']:
+                z.write(root/folder/f,folder+'/'+f)
+    return seal(out,rev,dict(freeze=info['freeze'],stages=stages,rows=rows,export=sha(archive)))
+
+
+@app.function(**opts)
+def verify(run,previous,digest,rev):
+    from zipfile import ZipFile
+    if not re.fullmatch('score-[a-f0-9]{10}',previous):
+        raise ValueError('Score receipt required')
+    root=path(run)
+    score_doc=load(root/previous,digest)
+    count=len(score_doc['files'])
+    for folder,h in score_doc['summary']['stages'].items():
+        count+=len(load(root/folder,h)['files'])
+    with ZipFile(root/previous/'results.zip') as z:
+        assert z.testzip() is None
+        assert not any(f.endswith(('.npz','.pt','.gz','queries.csv','sites.csv','masks.csv')) for f in z.namelist())
+    return dict(files=count,manifests=5,export=score_doc['summary']['export'])
