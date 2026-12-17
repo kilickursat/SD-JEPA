@@ -57,36 +57,82 @@ def resolve(df, aliases, required=True):
     if not matches and not required:return None
     raise ValueError(f'Ambiguous or absent mapping: {aliases}; matches={matches}. Review audit/headers.json; explicitly edit schema.')
 
-def prepare(root,schema):
-    if not schema.get('source_crs') or schema.get('coordinate_fields') not in ('longitude_latitude', 'xy'):
+def audited_sites(root,schema):
+    """Read the pinned release, verify absent tables, and return the strict site cohort."""
+    if not schema.get('source_crs') or schema.get('coordinate_fields') != 'xy':
         raise ValueError('Require audited source_crs and coordinate_fields before real preparation')
-    root=Path(root); raw=root/'raw'; paths=list(raw.glob('*_site_*.csv'))
-    if len(paths)!=1: raise ValueError('Expected exactly one site CSV')
-    df=pd.read_csv(paths[0],dtype=str,encoding='utf-8-sig'); n0=len(df)
-    get=lambda key: df[resolve(df,schema[key])]
-    num=lambda key: pd.to_numeric(get(key),errors='coerce').replace(-999,np.nan)
-    qc=get('site_qc').fillna('UNKNOWN').astype(str).str.strip()
-    # Conservative pilot subset: valid or corrected coordinates, zero recorded layer/SPT/VS errors.
-    ok=qc.isin(['O','C']) & (num('layer_errors')==0) & (num('spt_errors')==0) & (num('vs_errors')==0)
-    crs = schema['source_crs']
-    keys = ('longitude', 'latitude') if schema['coordinate_fields']=='longitude_latitude' else ('x','y')
-    xx, yy = map(num, keys)
-    x,y=Transformer.from_crs(crs,'EPSG:5179',always_xy=True).transform(xx.to_numpy(),yy.to_numpy())
-    invlon,invlat=Transformer.from_crs('EPSG:5179','EPSG:4326',always_xy=True).transform(x,y)
-    ok &= np.isfinite(x)&np.isfinite(y)&(invlon>=124)&(invlon<=132)&(invlat>=32)&(invlat<=40)
-    sid=get('site_id').str.strip(); pid=get('project_id').str.strip(); ok &= sid.notna()&pid.notna()&~sid.astype(str).isin(['-999',''])&~pid.astype(str).isin(['-999',''])
-    result=pd.DataFrame({'site_id':sid.astype(str),'project_id':pid.astype(str),'x':x,'y':y,'BRDPG':num('bedrock')})
-    result.loc[result.BRDPG<0,'BRDPG']=np.nan
+    raw=Path(root)/'raw'
+    manifest=json.loads((raw/'manifest.json').read_text())
+    paths={}
+    for item in manifest['files']:
+        path=raw/item['file']
+        if checksum(path,'sha256') != item['sha256']:
+            raise ValueError(f'Unexpected hash for {path.name}')
+        paths[path.name.split('_')[1]]=path
+    def read(table,cols):
+        return pd.read_csv(paths[table],encoding='utf-8-sig',dtype=str,usecols=cols,keep_default_na=False)
+    cols = [schema[k][0] for k in ('site_id','project_id','x','y','site_qc','layer_errors',
+                                  'spt_errors','vs_errors','bedrock','termination')]
+    cols += [v[0] for v in schema['spt_averages'].values()]
+    df=read('site',cols)
+    def get(key):
+        return df[resolve(df,schema[key])]
+    def num(key):
+        return pd.to_numeric(get(key),errors='raise').replace(-999,np.nan)
+    sid=get('site_id')
+    pid=get('project_id')
+    if sid.duplicated().any() or sid.isin(['','-999']).any():
+        raise ValueError('Invalid site keys')
+    projects=read('project',[schema['project_id'][0]])[schema['project_id'][0]]
+    if projects.duplicated().any():
+        raise ValueError('Duplicate project IDs')
+    qc=get('site_qc')
+    valid=pd.Series(True,index=df.index)
+    for table,key in [('layer','layer_errors'),('spt','spt_errors'),('vs','vs_errors')]:
+        parents=read(table,[schema['child_link']])[schema['child_link']].unique()
+        present=sid.isin(parents)
+        errors=num(key)
+        if not errors.isna().equals(~present):
+            raise ValueError(f'Unexpected sentinel pattern for {key}')
+        valid &= errors.eq(0) if table=='layer' else (errors.eq(0)|~present)
+    published=valid & ~qc.str.split(';').map(lambda codes: 'W' in codes)
+    ok=valid & qc.isin(['O','C']) & pid.isin(projects)
+    x,y=num('x').to_numpy(),num('y').to_numpy()
+    crs=schema['source_crs']
+    lon,lat=Transformer.from_crs(crs,'EPSG:4326',always_xy=True).transform(x,y)
+    ok &= (lon>=124)&(lon<=132)&(lat>=32)&(lat<=40)
+    result=pd.DataFrame(dict(site_id=sid,project_id=pid,x=x,y=y,BRDPG=num('bedrock')))
+    result['BRDPG']=result.BRDPG.where(result.BRDPG>=0)
     for name,aliases in schema['spt_averages'].items():
-        col=resolve(df,aliases); v=pd.to_numeric(df[col],errors='coerce'); result[name]=v.where(v.between(0,50))
-    result=result.loc[ok].copy(); result=result[result[TARGETS].notna().any(axis=1)]
-    # Do not use site IDs as features. Fail on conflicting duplicate IDs; collapse identical coordinates conservatively.
-    if result.site_id.duplicated().any(): raise ValueError('Duplicate site identifiers require manual relational-key audit.')
-    if result.duplicated(['x','y']).any(): raise ValueError('Coincident sites require a documented duplicate policy.')
-    if len(result)<100: raise ValueError('Insufficient usable sites; inspect QC and schema')
-    out=root/'prepared'; out.mkdir(exist_ok=True); result.to_csv(out/'sites.csv',index=False)
-    report={'raw_sites':n0,'pilot_sites':len(result),'target_counts':result[TARGETS].count().to_dict(),'crs':'EPSG:5179','source_crs':crs,'schema':schema,'sha256':checksum(out/'sites.csv','sha256'),'note':'Strict pilot QC, not intended to reproduce published 224965 count. Bedrock missing is not zero; SPT means are source-defined.'}
-    save_json(out/'manifest.json',report); return report
+        v=pd.to_numeric(df[resolve(df,aliases)],errors='raise')
+        result[name]=v.where(v>=0)
+    ok &= result[TARGETS].notna().any(axis=1)
+    if (ok & (result.BRDPG>num('termination'))).any():
+        raise ValueError('Check observed bedrock against borehole termination')
+    result=result.loc[ok].copy()
+    repeated=result.duplicated(['x','y'],keep=False)
+    result=result.loc[~repeated].reset_index(drop=True)
+    if len(result)<100:
+        raise ValueError('Insufficient usable sites')
+    result['x'],result['y']=Transformer.from_crs(crs,'EPSG:5179',always_xy=True).transform(
+        result.x.to_numpy(),result.y.to_numpy())
+    if not np.isfinite(result[['x','y']]).all().all():
+        raise ValueError('Nonfinite transformed coordinates')
+    report=dict(raw_sites=len(df),publication_rule=int(published.sum()),excluded_coincident=int(repeated.sum()),
+                pilot_sites=len(result),target_counts=result[TARGETS].count().to_dict(),crs='EPSG:5179',
+                source_crs=crs,schema=schema,raw_manifest_sha256=checksum(raw/'manifest.json','sha256'),
+                note='Complete coincident groups excluded. Missing BRDPG is unobserved. No upper cap on MN averages.')
+    return result,report
+
+
+def prepare(root,schema,output_root=None):
+    result,report=audited_sites(root,schema)
+    out=Path(output_root or root)/'prepared'
+    out.mkdir(exist_ok=False)
+    result.to_csv(out/'sites.csv',index=False)
+    report['sha256']=checksum(out/'sites.csv','sha256')
+    save_json(out/'manifest.json',report)
+    return report
 
 def synthetic(root, n=2500, seed=7):
     rng=np.random.default_rng(seed); xy=rng.uniform(0,12000,(n,2)); x,y=xy.T

@@ -9,7 +9,8 @@ app = modal.App('sd-jepa-geodata-ai-audit')
 vol = modal.Volume.from_name('sd-jepa-geodata-ai-data',create_if_missing=False)
 image = (modal.Image.debian_slim(python_version='3.11')
          .pip_install('numpy==1.26.4','pandas==2.2.3','pyproj==3.7.0','requests==2.32.3','duckdb==1.3.2')
-         .add_local_python_source('sdjepa'))
+         .add_local_python_source('sdjepa')
+         .add_local_file(Path(__file__).parent/'configs/schema.json','/root/configs/schema.json'))
 opts = dict(image=image,volumes={'/vol':vol},cpu=(2,2),memory=(8192,8192),
             max_containers=1,scaledown_window=5,retries=0,timeout=1200,startup_timeout=180)
 root = Path('/vol/sdjepa/sources/19777659')
@@ -226,3 +227,39 @@ def profile(revision):
     return dict(file=output.name,sha256=checksum(output,'sha256'),seconds=report['seconds'],
                 keys={k:{x:y for x,y in t.items() if x not in ['columns','missing']} for k,t in tables.items()},
                 observed=available,disagreements=mismatch,coincident=dup,spt=spt)
+
+@app.function(**opts)
+def validate(revision):
+    """Compare the independent pandas reader with the full SQL audit. Persist aggregate checks only."""
+    from sdjepa.data import audited_sites, save_json, checksum
+    import pandas as pd
+    vol.reload()
+    profile_path = audit/'profile-5d140caf65.json'
+    if checksum(profile_path,'sha256')!='49d37afc4fcd64207edb396b06e0a213bf1c704aaca5b264e3e54cc012e77699':
+        raise ValueError('Unexpected audit profile')
+    expected=json.loads(profile_path.read_text())
+    schema=json.loads(Path('/root/configs/schema.json').read_text())
+    data,counts=audited_sites(root,schema)
+    for key,metric in [('BRDPG','BRDPG'),*((k,v[0]) for k,v in schema['spt_averages'].items())]:
+        if counts['target_counts'][key]!=expected['observed']['unique'][metric]:
+            raise ValueError(key)
+    if (counts['pilot_sites']!=expected['site_counts']['unique_position_sites'] or
+            counts['publication_rule']!=expected['site_counts']['publication_rule'] or
+            counts['excluded_coincident']!=expected['coincident']['affected_rows']):
+        raise ValueError('Cohort discrepancy')
+    averages=['MN03','MN05','MN10','MN15','MN20','MN25','MN30']
+    df=pd.read_csv(raw/'koreageotechdb_site_v1.0.csv',usecols=averages+['SREC','LREC','VREC','STRE'])
+    clean=df.SREC.eq(0)
+    observed=df[averages].where(df[averages]>=0)
+    counts['N_zero_spt_errors']=observed[clean].count().to_dict()
+    counts['N_zero_spt_layer_errors']=observed[clean&df.LREC.eq(0)].count().to_dict()
+    counts['N_zero_spt_errors_no_W']=observed[clean&~df.STRE.str.contains('W')].count().to_dict()
+    counts['revision']=revision
+    counts['finished']=datetime.now(timezone.utc).isoformat()
+    dst=audit/f'validation-{revision[:10]}.json'
+    if dst.exists():
+        raise FileExistsError(dst)
+    save_json(dst,counts)
+    vol.commit()
+    vol.reload()
+    return dst.name,checksum(dst,'sha256'),counts
