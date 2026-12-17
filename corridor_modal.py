@@ -64,6 +64,9 @@ def load(folder,digest):
     return doc
 
 def stage(run,prev,digest,name,rev):
+    parent={'baselines':'prepare','check':'baselines','fit':'check','score':'fit','verify':'score'}[name]
+    if not (prev==parent=='prepare' or re.fullmatch(parent+'-[a-f0-9]{10}',prev)):
+        raise ValueError('Invalid prior stage')
     root=path(run)
     doc=load(root/prev,digest)
     if prev!='prepare':
@@ -90,3 +93,11 @@ def prepare(run,c,rev):
     if min(info['counts']['paired_episodes'])<10:
         raise ValueError(info['counts'])
     return seal(folder,rev,info)
+
+@app.function(**opts)
+def baselines(run,previous,digest,rev):
+    from sdjepa.corridor_base import fit
+    root,doc,freeze,out,c=stage(run,previous,digest,'baselines',rev)
+    tests(out)
+    info=fit(root/'prepare',out,c,freeze['summary'])
+    return seal(out,rev,dict(freeze=digest,**info))
