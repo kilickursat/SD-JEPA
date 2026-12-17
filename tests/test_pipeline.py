@@ -66,3 +66,23 @@ def test_average_upper_bound_is_synthetic_only():
     for method,params in [('idw',(2.,)),('kriging',(50.,.1))]:
         assert np.isclose(predict(a,0,0,1,method,params),100.)
         assert np.isclose(predict(dict(a,spt_upper=50.),0,0,1,method,params),50.)
+
+
+@pytest.mark.parametrize('family',['exponential','spherical','matern32'])
+def test_covariance_symmetry_and_constant(family):
+    x=np.array([[-20.,0.],[20.,0.]])
+    y=np.zeros(2)
+    for values in ([4.,12.],[8.,8.]):
+        assert np.isclose(krige(x,y,np.array(values),100.,.1,2.,np.pi/4,family),8.)
+    assert np.isclose(idw(x,y,np.array([4.,12.]),2.,1),4.)
+
+
+def test_geometry():
+    from sdjepa.pilot import geometry
+    a=dict(vals=np.ones((4,1)),contexts=np.array([[[1,2,3]]]),
+           xy=np.array([[0.,0.],[1.,0.],[-1.,1.],[-1.,-1.]]))
+    assert geometry(a,0,0,0)=='interior'
+    a['xy'][0]=[2.,2.]
+    assert geometry(a,0,0,0)=='exterior_or_boundary'
+    a['vals'][1,0]=np.nan
+    assert geometry(a,0,0,0)=='sparse'

@@ -22,6 +22,9 @@ def train(root,cfg,mode,commit=lambda:None,device='cuda'):
     model=SDJEPA(h=cfg['hidden'],spatial=mode in ['sdjepa','supervised_spatial']).to(device); ii,gg=episodes(a,cfg,0); vi,vg=episodes(a,cfg,1); assert len(ii)>0 and len(vi)>0
     # Each phase has independent optimizer; save best supervised model by validation MSE only.
     stages=([('pretrain',cfg['epochs_pretrain'])] if mode in ['sdjepa','jepa_no_distance'] else [])+[('supervised',cfg['epochs_supervised'])]; logs=[]; best=float('inf'); start=time.monotonic(); bestfile=out/'best.pt'
+    if cfg.get('match_steps') and len(stages)==1:
+        # Supervised controls see the same indices as the JEPA phase, with a supervised loss.
+        stages.insert(0,('supervised_warmup',cfg['epochs_pretrain']))
     for stage,epochs in stages:
         opt=torch.optim.AdamW((p for p in model.parameters() if p.requires_grad),lr=cfg['lr']); pre=stage=='pretrain'
         for ep in range(epochs):
@@ -48,8 +51,10 @@ def train(root,cfg,mode,commit=lambda:None,device='cuda'):
             logs.append(entry)
             pd.DataFrame(logs).to_csv(out/'history.csv',index=False)
             torch.save({'model':model.state_dict(),'optimizer':opt.state_dict(),'stage':stage,'epoch':ep+1,'config':cfg,'mode':mode},out/'last.pt')
-            if not pre and val<best:best=val; torch.save(model.state_dict(),bestfile)
+            if stage=='supervised' and val<best:best=val; torch.save(model.state_dict(),bestfile)
             commit()
+            if ep==0 or (ep+1)%4==0:
+                print(mode,stage,ep+1,'loss',entry['loss'],'validation',val,'dispersion',entry['val_latent_std'],flush=True)
     model.load_state_dict(torch.load(bestfile,map_location=device,weights_only=True)); model.eval(); records=[]
     with torch.no_grad():
         for split in [1,2]:
