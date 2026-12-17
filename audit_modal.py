@@ -140,10 +140,17 @@ def profile(revision):
                    count(*) filter(where regexp_matches({flag},'(^|;)({errors})(;|$)')) as {t}_errors
                    from {t} group by STID""")
     db.execute(f"""create table summary_sites as select s.STID,s.PJID,STRE,{projection},layer_n,layer_errors,
-                spt_errors,vs_errors, p.PJID is not null as known_project
+                spt_n,vs_n,spt_errors,vs_errors, p.PJID is not null as known_project
                 from site s left join project p using(PJID)
                 left join layer_qc using(STID) left join spt_qc using(STID) left join vs_qc using(STID)""")
-    mismatch = tally('summary_sites',{c:f'{c} is distinct from coalesce({t}_errors,0)'
+    presence={}
+    for c,t in [('LREC','layer'),('SREC','spt'),('VREC','vs')]:
+        presence[c]=tally('summary_sites',dict(no_rows=f'{t}_n is null',
+            no_rows_and_missing=f'{t}_n is null and {c} is null',present_missing=f'{t}_n>0 and {c} is null',
+            positive=f'{c}>0',present_zero=f'{c}=0 and {t}_n>0'))
+        presence[c]['sentinel']=one(f"select count(*) as n from site where try_cast({c} as double)=-999")['n']
+    print('Error fields by test presence',presence)
+    mismatch = tally('summary_sites',{c:f'{c} is distinct from {t}_errors'
                                       for c,t in [('LREC','layer'),('SREC','spt'),('VREC','vs')]})
     coord = db.execute("select STID,LONK,LATK from summary_sites").df()
     tr = pyproj.Transformer.from_crs('EPSG:5186','EPSG:4326',always_xy=True)
@@ -153,24 +160,31 @@ def profile(revision):
     if tables['site']['rows']!=tables['site']['unique_ids'] or tables['project']['rows']!=tables['project']['unique_ids']:
         raise ValueError('Duplicate parent IDs')
     db.execute('create view sites as select * from summary_sites join geo_check using(STID)')
-    basic = "LREC=0 and SREC=0 and VREC=0 and layer_n>0"
+    strict_errors = 'LREC=0 and (SREC=0 or (SREC is null and spt_n is null)) and (VREC=0 or (VREC is null and vs_n is null))'
+    basic = strict_errors+" and layer_n>0"
     published = "not contains(STRE,'W') and "+basic
     targets = ['BRDPG','MN03','MN05','MN10','MN15','MN20','MN25','MN30']
-    any_target = ' or '.join(['BRDPG>=0']+[f'{c} between 0 and 50' for c in targets[1:6]])
-    rules = dict(strict_site_flag="STRE in ('O','C')",no_reported_errors="LREC=0 and SREC=0 and VREC=0",
-                 layer_present="layer_n>0",project_exists="known_project",coordinates="in_bounds",
+    any_target = ' or '.join(['BRDPG>=0']+[f'{c}>=0' for c in targets[1:6]])
+    rules = dict(strict_site_flag="STRE in ('O','C')",layer_present="layer_n>0",no_reported_errors=strict_errors,
+                 project_exists="known_project",coordinates="in_bounds",
                  any_pilot_target=any_target)
-    criteria={'all_rows':'true','publication_rule':published,'literal_W_only':"STRE!='W' and "+basic}
+    criteria={'all_rows':'true','publication_rule':published,'derived_errors':"not contains(STRE,'W') and layer_n>0 and layer_errors=0 and coalesce(spt_errors,0)=0 and coalesce(vs_errors,0)=0",
+              'original_literal_zero':"not contains(STRE,'W') and layer_n>0 and LREC=0 and SREC=0 and VREC=0",
+              'literal_W_only':"STRE!='W' and "+basic}
     keep='true'
     for label,rule in rules.items():
         keep+=f' and ({rule})'
         criteria[label]=keep
+    db.execute(f'''create view candidates as select *, count(*) over(partition by LONK,LATK) as multiplicity
+                  from sites where {keep}''')
+    db.execute('create view unique_sites as select * from candidates where multiplicity=1')
     criteria['out_of_bounds_all']='not in_bounds'
     cohorts=tally('sites',criteria)
+    cohorts.update(one('select count(*) as unique_position_sites,count(distinct PJID) as retained_projects from unique_sites'))
     print('Cohorts',cohorts)
     available={}
-    for key,condition in [('all','true'),('publication',published),('pilot',keep)]:
-        data=f'(select * from sites where {condition})'
+    for key,condition in [('all','true'),('publication',published),('pilot',keep),('unique','true')]:
+        data='unique_sites' if key=='unique' else f'(select * from sites where {condition})'
         available[key]=tally(data,{**{c:f'{c}>=0' for c in targets},
             **{c+'_gt50':f'{c}>50' for c in targets[1:]},
             'br_missing':'BRDPG is null','br_missing_known_bottom':'BRDPG is null and BBOT>0',
@@ -184,7 +198,19 @@ def profile(revision):
                 contains(SRE,'PR') as pr from spt)""",dict(missing_depth='d is null',missing_n='blows is null',
                 missing_pen='pen_cm is null',pr_any='pr',push='pr and blows=0',refusal50='pr and blows=50 and pen_cm=0',
                 short_pen50='blows=50 and pen_cm>0 and pen_cm<30',gt50='blows>50'))
-    report = dict(revision=revision,source=inventory,python=sys.version,duckdb=duckdb.__version__,
+    extra = dict()
+    extra['project_orphans']=one('''select count(distinct PJID) as unmatched_project_codes,
+        count(*) filter(where PJID in ('','-999')) as missing_code_rows from sites where not known_project''')
+    extra['target_range']=one('select '+','.join(f'min({c}) as {c}_min,max({c}) as {c}_max' for c in targets)+' from unique_sites')
+    extra['spt_selection']=one('''select count(*) as measurements, count(distinct STID) as sites,
+       count(distinct STID) filter(where contains(SRE,'PR')) as sites_with_pr,
+       count(*) filter(where SRE='PR') as pr_rows from spt join unique_sites using(STID)''')
+    extra['br_missing']=one('''select count(*) as candidates,count(*) filter(where rock>0) as with_rock_codes,
+        count(*) filter(where bottom=BBOT) as matching_bottom from unique_sites join
+        (select STID,max(try_cast(LBOT as double)) as bottom,count(*) filter(where LTYP in ('SR','MR','HR')) as rock
+        from layer group by STID) q using(STID) where BRDPG is null and BBOT>0''')
+    print('Cross checks',extra)
+    report = dict(checks=extra,presence=presence,revision=revision,source=inventory,python=sys.version,duckdb=duckdb.__version__,
                   pandas=pd.__version__,pyproj=pyproj.__version__,tables=tables,qc=qc,
                   site_count_disagreements=mismatch,site_rules=criteria,site_counts=cohorts,
                   observed=available,coincident=dup,spt=spt,seconds=time.monotonic()-start,
