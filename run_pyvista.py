@@ -14,7 +14,7 @@ volume=modal.Volume.from_name('sd-jepa-geodata-ai-data',create_if_missing=False)
 image=(modal.Image.debian_slim(python_version='3.11')
        .apt_install('libegl1','libgl1','libgl1-mesa-dri','libxrender1','libxt6','libopengl0','libegl-mesa0')
        .pip_install('numpy==1.26.4','matplotlib==3.9.3','pyvista==0.46.4','vtk==9.5.2',
-                    'trame','trame-vtk','trame-vuetify','trame-client')
+                    'nest_asyncio==1.6.0','trame','trame-vtk','trame-vuetify','trame-client')
        .add_local_file('sdjepa/world_pyvista.py','/root/world_pyvista.py')
        .add_local_file('paper/atlas/viewer.html','/root/viewer.html'))
 
