@@ -142,8 +142,30 @@ def score(name,digest):
         for file in ('best.pt','last.pt'):
             if not (model/file).stat().st_size:
                 raise RuntimeError('Missing checkpoint')
-    summary = evaluate(p,cfg)
-    render(p)
+    out = p/'evaluation'
+    if (p/'result.json').exists() or (p/'aggregate.zip').exists():
+        raise FileExistsError('Completed results are immutable')
+    if out.exists():
+        # Resume only after a complete base evaluation and before supplemental output.
+        from sdjepa.evaluate import paired, KEY
+        from sdjepa.data import TARGETS
+        for path in ['metrics.csv','skill.csv','distance.csv','calibration.csv','coverage.csv','summary.json']:
+            if not (out/path).stat().st_size:
+                raise ValueError('Incomplete base results')
+        if any((out/path).exists() for path in ['sensitivity.csv','support.csv','training.csv','rmse.csv']):
+            raise FileExistsError('Supplemental outputs already started')
+        if len(list((out/'figures').glob('*.svg')))!=2*len(TARGETS):
+            raise ValueError('Incomplete figures')
+        reference,_=paired(p,cfg)
+        saved=pd.read_csv(out/'paired_predictions.csv',dtype={'cluster':str})
+        pd.testing.assert_frame_equal(reference.reset_index(drop=True),saved,check_names=False,
+                                      check_dtype=False,rtol=1e-9,atol=1e-10)
+        summary=json.loads((out/'summary.json').read_text())
+        print('Verified stored paired predictions against original outputs')
+    else:
+        summary = evaluate(p,cfg)
+        render(p)
+        volume.commit()
     from sdjepa.pilot import summarize
     summary['radial_100m']=summarize(p,source)
     summary['low_dispersion'] = warnings

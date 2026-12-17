@@ -54,7 +54,7 @@ def summarize(root, source):
     te['support']=[geometry(a,r.row,gaps.index(r.gap_m),TARGETS.index(r.target)) for r in te.itertuples()]
     rows=[]
     for (target,gap),group in te.groupby(['target','gap_m']):
-        subsets=dict(group.groupby('support'))
+        subsets={name:part for name,part in group.groupby('support')}
         if target!='BRDPG':
             subsets['query_without_PR']=group[~group.pr]
         for label,part in subsets.items():

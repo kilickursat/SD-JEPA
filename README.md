@@ -1,7 +1,7 @@
 # SD-JEPA | Modal-first research implementation
 
 **Target journal:** Elsevier, *Geodata and AI* (ISSN 3050-483X).  
-**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. Real-data training remains pending. No experimental superiority is claimed.
+**Status:** synthetic smoke completed on Modal CPU and L4. See [RUN_REPORT.md](RUN_REPORT.md) for the exact revisions and recovery. The [data audit](docs/audit/RUN_REPORT.md) verified the schema. See [the exploratory pilot report](docs/pilot/RUN_REPORT.md) for the L40S experiment. No experimental superiority is claimed.
 
 ## Objective
 
@@ -40,7 +40,7 @@ The controller assigns a fresh ID. A CPU container runs pytest, generates 2,500 
 
 Each of the four function calls requests a maximum of two physical CPU cores and 8 GiB RAM, a 600-second execution timeout, a 300-second startup timeout and a five-second scaledown window. The GPU call has one L4. No user-configured retries or sweep. These settings do not enforce a dollar cap. Check billing before any repeat. The smoke controller only runs synthetic workloads. Synthetic predictions and radial exclusion distances cannot support geological or chainage claims.
 
-The separate `modal_app.py` remains the exploratory stage dispatcher. Do not invoke it without an explicit stage, account check and authorization. Its real-data stages require a separate review and budget.
+Use run_pilot.py as the controller for the separate real-data app defined in modal_app.py.
 
 ## Stage 1 — public data audit on Modal CPU
 
@@ -53,22 +53,26 @@ python run_audit.py validate --workspace qwen35-9b --environment main
 python run_audit.py intervals --workspace qwen35-9b --environment main
 ```
 
-The verified source is under `/sdjepa/sources/19777659`. It includes the raw CSVs, metadata, hashes and aggregate QC. The file `profile-5d140caf65.json` supersedes the initial literal-zero diagnostic. No real-data training has been authorized. Before the next stage, agree a budget, define how to handle extreme averages and refusals, then review the duplicate-site policy and the geographic validation plan.
+The verified source is under `/sdjepa/sources/19777659`. It includes the raw CSVs, metadata, hashes and aggregate QC. The file `profile-5d140caf65.json` supersedes the initial literal-zero diagnostic. The subsequent pilot used the strict audited cohort. Any repeat needs a separate budget.
 
-### Stage 2: real-data pilot (only after audit and cost approval)
+### Stage 2 · Exploratory real-data pilot
+
+The dedicated pilot controller checks the active workspace and environment before creating an ephemeral app. It uses the audited Volume and compares all five CSV SHA-256 values against the schema. It requires a clean Git tree. Extracting an archive alone does not provide Git history. Use the supplied Git bundle to recover the historical revisions.
+
+Once the budget and rates are agreed, run this command once for a fresh ID.
 
 ```bash
-modal run modal_app.py --stage prepare --run-id pilot-001 --config configs/pilot.json
-modal run modal_app.py --stage baseline --run-id pilot-001
-modal run modal_app.py --stage train --run-id pilot-001 --mode sdjepa
-modal run modal_app.py --stage train --run-id pilot-001 --mode supervised_spatial
-modal run modal_app.py --stage train --run-id pilot-001 --mode jepa_no_distance
-modal run modal_app.py --stage train --run-id pilot-001 --mode supervised_no_distance
-modal run modal_app.py --stage evaluate --run-id pilot-001
-modal volume ls sd-jepa-geodata-ai-data /sdjepa/runs/pilot-001/evaluation
+python run_pilot.py --workspace qwen35-9b --environment main
 ```
 
-Use a new run ID for any change to data, split, or configuration. Never tune with final test scores. Pilot caps: 20k train, 1k validation, 1k test, 6 exclusion distances, 24 neighbors. GPU defaults to one L4 per invocation, zero warm containers by default, 2h timeout per invocation, no auto sweeps. Timeouts are not monetary budgets: check the live Modal billing page and agree a total spend cap before execution. No GPU fallback to local hardware. Checkpoint committed each epoch; `last.pt` captures optimizer/epoch, but automatic resume is not implemented in this starter. Restart using a new run or implement verified resume before long runs. Baseline, model and evaluation directories refuse reuse. Choose a new run ID after any partial output. Keep writers sequential.
+1. CPU preparation runs pytest and confirms QC counts, whole-site and 2 km grid isolation, train-only scaling and context distances. The controller caps the three partitions at 20,000, 1,000 and 1,000 sites.
+2. Three conventional methods tune on up to 1,200 validation episodes sampled once, with target-specific MSE. IDW tunes exponent and neighbor count. Isotropic ordinary kriging compares exponential, spherical and Matérn 3/2 kernels. Anisotropic kriging rotates and stretches an exponential kernel. Candidate ranges and nugget ratios are in `sdjepa/benchmark.py`.
+3. One L40S invocation runs all four variants sequentially. JEPA models get eight pretraining epochs and controls get eight supervised warm-up epochs on the same sampled indices. All then reset the AdamW optimizer, complete twelve supervised epochs and select the minimum validation standardized MSE during those twelve epochs. Sample counts and update counts match. Label exposure, active parameters and compute can differ. Modal commits a checkpoint per epoch.
+4. CPU evaluation checks truth and support metadata against the frozen episodes. It generates aggregate tables and SVGs, plus per-site predictions kept only in the Volume. Verification reloads the Volume in another CPU container and hashes the files. After a controller interruption with completed GPU output and either no evaluation directory or verified base results without supplemental tables, use `--score-existing RUN_ID CONFIG_SHA256` on the same clean revision. Never modify an existing result directory.
+
+The default limits are 1,800 seconds per CPU call, 3,600 seconds for all GPU training together, two CPU cores and 8 GiB per invocation. No configured retries, auto sweeps or persistent deployment. These settings limit execution time and do not enforce a monetary cap. Confirm billing before any repeat.
+
+Each real pilot is exploratory. The six distances are radial exclusion thresholds in metres, not actual borehole spacing along a tunnel. Keep this test separate from subsequent independent geographic evaluations.
 
 ## Persistent storage
 
@@ -80,8 +84,8 @@ sources/19777659/audit/       sample headers, full profiles and checks
 reports/                      source archives and reports
 runs/<run_id>/
   config.json                frozen split config and episode checksum
-  environment.json           smoke revision and Python packages
-  artifacts.json             smoke output checksums
+  environment.json           revision and Python packages
+  artifacts.json             output checksums
   prepared/                  derived data and manifest
   splits/                    group assignment, episodes, coverage
   baseline/                  tuned params, predictions, timing
