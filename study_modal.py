@@ -168,3 +168,37 @@ def evaluate(run,prev,digest,rev):
     assert (root/'freeze/tests.txt').exists()
     stats=final(base,root,c,out)
     return seal(out,rev,dict(chain=chain,**stats))
+
+@app.function(**opts)
+def verify(run,prev,digest,rev):
+    from sdjepa.corridor import sha
+    from zipfile import ZipFile,ZIP_DEFLATED
+    assert prev=='evaluate'
+    root=path(run)
+    last=load(root/prev,digest)
+    chain={**last['summary']['chain'],prev:digest}
+    files=0
+    for stage,h in chain.items():
+        files+=len(load(root/stage,h)['files'])
+    out=root/'verify'
+    out.mkdir()
+    export=out/'aggregates.zip'
+    with ZipFile(export,'x',compression=ZIP_DEFLATED) as z:
+        for stage in chain:
+            folder=root/stage
+            z.write(folder/'manifest.json',stage+'/manifest.json')
+            if (folder/'tests.txt').exists():
+                z.write(folder/'tests.txt',stage+'/tests.txt')
+        for stage,items in dict(audit=['config.json','environment.json'],
+                develop=['profile_grid.csv','profile_counts.csv','profile_info.json'],
+                fit=['layer/history.csv','spt/history.csv'],
+                review2=['profiles.csv','profile_seeds.csv','classes.csv','contacts.csv','calibration.json',
+                         'uncertainty.csv','spacing.csv','distance_targets.csv'],
+                freeze=['regional_choices.csv'],
+                evaluate=['regional.csv','regional_bins.csv','counts.json','transfer_counts.csv',
+                          'transfer.csv','transfer_spacing.csv']).items():
+            for item in items:
+                f=root/stage/item
+                if f.exists():
+                    z.write(f,stage+'/'+item)
+    return seal(out,rev,dict(verified=files,manifests=len(chain),export=sha(export)))
