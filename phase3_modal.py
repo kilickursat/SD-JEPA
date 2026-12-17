@@ -123,3 +123,63 @@ def fit(name,digest,rev):
     save_json(root/'gpu.json',final)
     volume.commit()
     return final
+
+@app.function(**dict(opts,memory=(12288,12288),image=opts['image'].add_local_file(
+    src/'tests/test_cv_score.py','/root/tests/test_cv_score.py')))
+def score(name,digest,rev):
+    from sdjepa.cv_score import summarize,figures
+    from sdjepa.data import save_json,checksum
+    from zipfile import ZipFile,ZIP_DEFLATED
+    import pandas as pd
+    import numpy as np
+    root=path(name)
+    doc,c=frozen(root,digest)
+    import subprocess
+    r=subprocess.run([sys.executable,'-m','pytest','-q','/root/tests/test_cv_score.py'],
+                     cwd='/root',capture_output=True,text=True)
+    print(r.stdout,r.stderr,flush=True);r.check_returncode()
+    out=root/('results-'+rev[:10])
+    out.mkdir()
+    (out/'tests.txt').write_text(r.stdout)
+    summaries=[]
+    for f in range(c['folds']):
+        folder=root/f'fold{f}'/'neural'
+        hist=pd.read_csv(folder/'history.csv')
+        for (seed,mode),frames in hist.groupby(['seed','mode']):
+            assert len(frames)==20 and np.isfinite(frames.select_dtypes('number')).all().all()
+            best=frames[frames.phase=='supervised'].sort_values(['validation_mse','epoch']).iloc[0]
+            summaries.append(dict(fold=f,seed=seed,mode=mode,best_epoch=int(best.epoch),val_mse=best.validation_mse,
+                                  min_latent_std=frames.latent_std.min()))
+    assert len(summaries)==100
+    pd.DataFrame(summaries).to_csv(out/'checkpoints.csv',index=False)
+    report=summarize(root,c,doc,out)
+    figures(root,out)
+    report.update(revision=rev,finished=datetime.now(timezone.utc).isoformat(),fits=len(summaries))
+    save_json(out/'summary.json',report)
+    print('Completed',report,flush=True)
+    bundle=root/('export-'+rev[:10]+'.zip')
+    with ZipFile(bundle,'x',compression=ZIP_DEFLATED) as z:
+        for file in sorted(out.glob('*')):
+            z.write(file,'results/'+file.name)
+        for file in sorted(root.glob('*.json')):
+            z.write(file,'run/'+file.name)
+        z.write(root/'tests.txt','run/tests.txt')
+        for fold in range(c['folds']):
+            for rel in ['neural/history.csv','grid.csv','baseline.json','neural/complete.json']:
+                file=root/f'fold{fold}'/rel
+                z.write(file,file.relative_to(root))
+    inventory={str(f.relative_to(root)):checksum(f,'sha256') for f in root.rglob('*') if f.is_file()}
+    save_json(root/'artifacts.json',inventory)
+    volume.commit()
+    return dict(artifacts=checksum(root/'artifacts.json','sha256'),export=bundle.name,
+                export_sha256=checksum(bundle,'sha256'))
+
+@app.function(**opts)
+def verify(name,digest,rev):
+    from sdjepa.data import checksum
+    root=path(name)
+    if checksum(root/'artifacts.json','sha256')!=digest: raise ValueError('Changed manifest')
+    files=json.loads((root/'artifacts.json').read_text())
+    for f,sha in files.items():
+        if checksum(root/f,'sha256')!=sha: raise ValueError('Changed file '+f)
+    return dict(files_verified=len(files),path=str(root),revision=rev)
