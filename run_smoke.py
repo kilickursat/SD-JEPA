@@ -15,6 +15,8 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--workspace',required=True)
     parser.add_argument('--environment',required=True)
+    parser.add_argument('--score-existing', nargs=2, metavar=('RUN_ID','CONFIG_SHA256'),
+                        help='Continue only after completed GPU output and before evaluation')
     args = parser.parse_args()
     workspace = modal.Workspace.from_context().hydrate().name
     env = modal.Environment.from_context().hydrate().name
@@ -24,11 +26,15 @@ if __name__=='__main__':
         raise SystemExit('Commit changes before running')
     revision = git('rev-parse','HEAD')
     name = 'smoke-'+datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]
+    if args.score_existing:
+        name, digest = args.score_existing
     print(workspace,env,name,revision,flush=True)
     with modal.enable_output(), app.run(environment_name=env):
-        cpu = prepare.remote(name,revision)
-        print(cpu,flush=True)
-        print(neural.remote(name,cpu['sha256']),flush=True)
-        summary, digest = score.remote(name,cpu['sha256'])
-        print(summary,digest,flush=True)
-        print(verify.remote(name,digest),flush=True)
+        if not args.score_existing:
+            cpu = prepare.remote(name,revision)
+            print(cpu,flush=True)
+            digest = cpu['sha256']
+            print(neural.remote(name,digest),flush=True)
+        summary, manifest = score.remote(name,digest)
+        print(summary,manifest,flush=True)
+        print(verify.remote(name,manifest),flush=True)

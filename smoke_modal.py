@@ -99,7 +99,7 @@ def neural(name,digest):
         results.append(train(p,cfg,mode,volume.commit))
         print(results[-1])
     torch.cuda.synchronize()
-    result = dict(device=gpu,torch=torch.__version__,cuda=torch.version.cuda,
+    result = dict(device=gpu,torch=str(torch.__version__),cuda=torch.version.cuda,
                   modes=results,elapsed_s=time.monotonic()-start,finished=now())
     save_json(p/'gpu.json',result)
     volume.commit()
