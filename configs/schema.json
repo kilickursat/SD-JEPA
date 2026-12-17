@@ -1,0 +1,15 @@
+{
+  "site_id": ["STID", "SID", "SITEID", "SITE_ID", "BHID"],
+  "project_id": ["PJID"],
+  "longitude": ["LON", "LONG", "LONGITUDE", "LNG"],
+  "latitude": ["LAT", "LATITUDE"],
+  "x": ["X", "TMX", "XCOORD"],
+  "y": ["Y", "TMY", "YCOORD"],
+  "source_crs": null,
+  "site_qc": ["STRE"],
+  "layer_errors": ["LREC"],
+  "spt_errors": ["SREC"],
+  "vs_errors": ["VREC"],
+  "bedrock": ["BRDPG"],
+  "spt_averages": {"N3": ["N3", "N03", "N_3"], "N5": ["N5", "N05", "N_5"], "N10": ["N10", "N_10"], "N15": ["N15", "N_15"], "N20": ["N20", "N_20"]}
+}
