@@ -49,6 +49,8 @@ def download(revision):
     inventory = []
     for item in files:
         key = item['key']
+        if key == 'KoreaGeotechDBv1.0.sql':
+            continue  # Parallel MySQL dump of the five CSV tables, Choi et al., Table 16.
         if Path(key).name!=key or not key.lower().endswith('.csv'):
             raise ValueError(f'Review non-CSV source {key}')
         dest = raw/key
