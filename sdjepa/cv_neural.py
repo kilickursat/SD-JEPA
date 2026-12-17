@@ -11,6 +11,9 @@ from .cv_base import load_fold, episodes
 from .data import checksum, save_json
 
 
+CORRIDOR_MODES=MODES+['bedrock_'+name for name in MODES]
+
+
 def initialize(seeds,h,device):
     states=[]
     for seed in seeds:
@@ -96,6 +99,25 @@ class Episodes:
         r=torch.cat([dx,torch.linalg.vector_norm(dx,dim=-1,keepdim=True)],dim=-1)
         return x,valid,r,self.y[row],self.mask[row]
 
+class CorridorEpisodes(Episodes):
+    """Four full variants and four bedrock-only variants per seed."""
+    def __init__(self,a,c,device):
+        super().__init__(a,c,device)
+        if not np.isnan(a['values'][a['split']==2]).all():
+            raise ValueError('Test answers must be hidden')
+        multi=torch.tensor([True]*4+[False]*4,device=device).repeat(len(c['training_seeds']))
+        self.multi=multi[:,None,None]
+        self.keep=self.multi | (torch.arange(6,device=device)==0)
+
+    def batch(self,role,indices):
+        x,valid,r,y,mask=super().batch(role,indices)
+        # The univariate branch does not see secondary masks or the locations
+        # of sites at which the primary variable is unobserved.
+        valid=valid & (self.multi | x[...,6].bool())
+        x=x*torch.cat([self.keep,self.keep],-1)[:,:,None,:]*valid[...,None]
+        return x,valid,r*valid[...,None],y*self.keep,mask*self.keep
+
+
 @torch.no_grad()
 def validate(w,spatial,data):
     device=data.device
@@ -104,6 +126,8 @@ def validate(w,spatial,data):
         args=data.batch(1,idx.expand(len(spatial),-1))
         _,z,p=forward(w,spatial,*args[:3])
         y,m=args[3:]
+        if isinstance(data,CorridorEpisodes):
+            p,y,m=p[...,:1],y[...,:1],m[...,:1]
         err=err+((p-y).square()*m).sum((1,2))
         den=den+m.sum((1,2))
         all_z.append(z)
@@ -120,13 +144,16 @@ def infer(w,spatial,data):
     return torch.cat(predictions,1).cpu().numpy()
 
 
-def run(folder,c,meta,commit,device='cuda'):
+def run(folder,c,meta,commit,device='cuda',corridor_output=None):
     start=time.monotonic()
     a=load_fold(folder,meta)
-    data=Episodes(a,c,device)
+    corridor=corridor_output is not None
+    data=(CorridorEpisodes if corridor else Episodes)(a,c,device)
     seeds=c['training_seeds']
-    keys=[(s,m) for s in seeds for m in MODES]
-    w,spatial,jepa=initialize(seeds,c['hidden'],device)
+    modes=CORRIDOR_MODES if corridor else MODES
+    keys=[(s,m) for s in seeds for m in modes]
+    init_seeds=[s for s in seeds for _ in range(2)] if corridor else seeds
+    w,spatial,jepa=initialize(init_seeds,c['hidden'],device)
     warm_start={k:v.detach().clone() for k,v in w.items() if k.startswith('head.')}
     # Same draws across modes of a seed and independent draws between seeds.
     rng=[np.random.default_rng(s) for s in seeds]
@@ -134,9 +161,12 @@ def run(folder,c,meta,commit,device='cuda'):
     best_weights={k:v.detach().clone() for k,v in w.items()}
     best_epoch=torch.zeros_like(best)
     history=[]
-    out=folder/'neural'
-    out.mkdir()
+    out=corridor_output if corridor else folder/'neural'
+    if not corridor:
+        out.mkdir()
+    timings={}
     for phase,n_epochs in [('warmup',c['epochs_pretrain']),('supervised',c['epochs_supervised'])]:
+        phase_start=time.monotonic()
         opt=torch.optim.AdamW([p for p in w.values() if p.requires_grad],lr=c['lr'],fused=device=='cuda')
         warm=phase=='warmup'
         if not warm:
@@ -146,7 +176,7 @@ def run(folder,c,meta,commit,device='cuda'):
         for epoch in range(1,n_epochs+1):
             shape=(c['steps_per_epoch'],c['batch'])
             draws=np.stack([r.integers(len(data.indices[0]),size=shape) for r in rng],axis=1)
-            batches=torch.as_tensor(draws,device=device).repeat_interleave(len(MODES),dim=1)
+            batches=torch.as_tensor(draws,device=device).repeat_interleave(len(modes),dim=1)
             total=0
             for batch in batches:
                 opt.zero_grad(set_to_none=True)
@@ -174,14 +204,17 @@ def run(folder,c,meta,commit,device='cuda'):
             commit()
             if epoch in (1,4,8,12):
                 print(meta['fold'],phase,epoch,'seconds',round(time.monotonic()-start,2),flush=True)
+        timings[phase]=time.monotonic()-phase_start
     torch.save(dict(keys=keys,weights=best_weights,epochs=best_epoch,mse=best),out/'best.pt')
     p=infer(best_weights,spatial,data)
     if not np.isfinite(p).all():raise FloatingPointError('Invalid predictions')
     i,g=episodes(a,c,2)
-    np.savez(out/'pred.npz',i=i,g=g,pred=p,seeds=seeds,modes=MODES)
+    np.savez(out/'pred.npz',i=i,g=g,pred=p[:,:,0] if corridor else p,seeds=seeds,modes=modes)
     result=dict(fold=meta['fold'],fits=len(keys),seconds=time.monotonic()-start,
                 min_val_dispersion=float(min(row['latent_std'] for row in history)),
                 sha256=checksum(out/'pred.npz','sha256'))
+    if corridor:
+        result['phase_seconds']=timings
     save_json(out/'complete.json',result)
     commit()
     return result

@@ -101,3 +101,26 @@ def baselines(run,previous,digest,rev):
     tests(out)
     info=fit(root/'prepare',out,c,freeze['summary'])
     return seal(out,rev,dict(freeze=digest,**info))
+
+@app.function(**opts)
+def check(run,previous,digest,rev):
+    root,doc,freeze,out,c=stage(run,previous,digest,'check',rev)
+    tests(out)
+    return seal(out,rev,dict(freeze=doc['summary']['freeze'],baselines=previous,base_sha=digest))
+
+
+@app.function(**dict(opts,timeout=1200,memory=(12288,12288)),gpu='L40S')
+def fit(run,previous,digest,rev):
+    import torch
+    from sdjepa.cv_neural import run as train
+    start=time.monotonic()
+    root,doc,freeze,out,c=stage(run,previous,digest,'fit',rev)
+    if doc['revision']!=rev or list(root.glob('fit-*/manifest.json')):
+        raise ValueError('Require tested revision and no previous completed fit')
+    load(root/doc['summary']['baselines'],doc['summary']['base_sha'])
+    device=torch.cuda.get_device_name(0)
+    if 'L40S' not in device or torch.cuda.device_count()!=1:
+        raise ValueError(device)
+    info=train(root/'prepare',c,freeze['summary'],volume.commit,corridor_output=out)
+    return seal(out,rev,dict(**doc['summary'],check=previous,check_sha=digest,device=device,
+                    torch=str(torch.__version__),cuda=torch.version.cuda,elapsed=time.monotonic()-start,**info))
