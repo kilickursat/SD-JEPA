@@ -76,3 +76,19 @@ def audit(run,c,rev):
     save_json(out/'config.json',c)
     save_json(out/'environment.json',dict(python=sys.version,packages={d.name:d.version for d in md.distributions()}))
     return seal(out,rev,inspect(out,c))
+
+def advance(run,prev,digest,stage,rev):
+    root=path(run)
+    out=root/(stage+'-'+rev[:10])
+    meta=load(root/prev,digest)
+    chain={**meta['summary'].get('chain',{}),prev:digest}
+    c=json.loads((root/'audit/config.json').read_text())
+    out.mkdir()
+    return root,out,c,chain
+
+@app.function(**opts)
+def snapshot(run,prev,digest,rev):
+    from sdjepa.world_data import snapshot as fetch
+    assert prev=='audit'
+    root,out,c,chain=advance(run,prev,digest,'snapshot',rev)
+    return seal(out,rev,dict(chain=chain,**fetch(root/prev,out,c)))
