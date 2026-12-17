@@ -263,3 +263,39 @@ def validate(revision):
     vol.commit()
     vol.reload()
     return dst.name,checksum(dst,'sha256'),counts
+
+@app.function(**opts)
+def intervals(revision):
+    """Audit source summaries against documented irregular-interval flags without fitting."""
+    from sdjepa.data import save_json, checksum
+    import pandas as pd
+    vol.reload()
+    inventory=json.loads((raw/'manifest.json').read_text())
+    for f in inventory['files']:
+        if checksum(raw/f['file'],'sha256')!=f['sha256']:
+            raise ValueError(f['file'])
+    ds=[3,5,10,15,20,25,30]
+    fields=[f'MN{d:02}' for d in ds]
+    sites=pd.read_csv(raw/'koreageotechdb_site_v1.0.csv',usecols=['STID',*fields],
+                      dtype={'STID':str}).set_index('STID')
+    spt=pd.read_csv(raw/'koreageotechdb_spt_v1.0.csv',usecols=['STID','SRE','N','PEN','DEPTH','NLIN'],
+                    dtype={'STID':str})
+    ir=spt.SRE.str.contains('IR')
+    first=spt[ir].groupby('STID').DEPTH.min().reindex(sites.index)
+    pr=sites.index.isin(spt.loc[spt.SRE.str.contains('PR'),'STID'])
+    partial=spt[(spt.N==50)&spt.PEN.between(1,29)&(spt.NLIN>=0)]
+    report=dict(revision=revision,sites_with_ir=int(first.notna().sum()),counts={},
+                partial_50_n=int(len(partial)),partial_50_gt50=int((partial.NLIN>50).sum()),
+                partial_50_nlin_max=float(partial.NLIN.max()))
+    for depth,field in zip(ds,fields):
+        observed=sites[field]>=0
+        report['counts'][field]=dict(no_ir_site=int((observed&first.isna()).sum()),
+                    no_ir_to_depth=int((observed&(first.isna()|(first>depth))).sum()),
+                    any_pr_site=int((observed&pr).sum()),zero=int((sites[field]==0).sum()))
+    dst=audit/f'intervals-{revision[:10]}.json'
+    if dst.exists():
+        raise FileExistsError(dst)
+    save_json(dst,report)
+    vol.commit()
+    vol.reload()
+    return dst.name,checksum(dst,'sha256'),report
