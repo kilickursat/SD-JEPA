@@ -1,9 +1,11 @@
 # SD-JEPA | Modal-first research implementation
 
 **Publication target** · [arXiv preprint](docs/JOURNAL_PLAN.md)
-**Latest results** · [Virtual corridor report](docs/phase4/RUN_REPORT.md) · [LaTeX manuscript materials](paper/README.md)
+**Current results** · [Geographic holdout](docs/phase5/RUN_REPORT.md) · [Residual SD-JEPA and uncertainty](docs/residual/RUN_REPORT.md) · [arXiv source](paper/README.md)
 
-SD-JEPA scored 5.401 m RMSE on 678 two-sided virtual corridor sites. Its advantage over IDW and kriging remains uncertain, and one-sided predictions exposed large errors. The [earlier geographic study](docs/phase3/RUN_REPORT.md) used different masks and cohorts. The prospective reserve remains unscored. Historical gates include the [synthetic smoke](RUN_REPORT.md), [data audit](docs/audit/RUN_REPORT.md) and [real-data pilot](docs/pilot/RUN_REPORT.md).
+On 1,175 previously excluded geographic sites, the original SD-JEPA scored 8.687 m RMSE and selected kriging scored 8.275 m. In a later exploratory experiment the IDW-anchored SD-JEPA improved the extreme depth failure but covered only 73.6% of projects with nominal 90% intervals. The geographic reserve has been evaluated and cannot serve as a new test.
+
+Prior gates include [synthetic smoke](RUN_REPORT.md), [data audit](docs/audit/RUN_REPORT.md), [pilot](docs/pilot/RUN_REPORT.md), [spatial folds](docs/phase3/RUN_REPORT.md) and [virtual corridors](docs/phase4/RUN_REPORT.md).
 
 ## Objective
 
@@ -78,7 +80,7 @@ Each real pilot is exploratory. The six distances are radial exclusion threshold
 
 ### Phase 3A · Geographic development validation and 3B · Feasibility
 
-Read the [design](docs/phase3/PLAN.md) and [run report](docs/phase3/RUN_REPORT.md) before using this workflow. The active Modal profile must resolve to qwen35-9b/main. Use a clean checkout. The pilot on the named Volume supplies a hash-verified cohort and prior split. All observed values and row-level artifacts remain on Modal. The frozen reserve is for future protocol design only. Do not evaluate it in development.
+Read the [design](docs/phase3/PLAN.md) and [run report](docs/phase3/RUN_REPORT.md) before using this workflow. The active Modal profile must resolve to qwen35-9b/main. Use a clean checkout. The pilot on the named Volume supplies a hash-verified cohort and prior split. All observed values and row-level artifacts remain on Modal. Keep the former reserve outside further development. It was evaluated once in Phase 5.
 
 Historical stage order for a separately approved new experiment follows. Run each stage once. The first command generates a new ID and returns the SHA-256 digest of the frozen development manifest. Set RUN and FREEZE to those values for the four dependent commands. Set ARTIFACTS to the SHA-256 returned by scoring. See [the execution record](docs/phase3/REPRODUCE.md) for commands and hashes. Keep the same code revision for the numerical tests and accelerator job. Check current rates, user authorization and remaining budget before a repeat. Each stage has a single writer, no configured retry and a 30-minute CPU timeout or a two-hour L40S timeout.
 
@@ -95,7 +97,11 @@ python run_phase3.py verify --run "$RUN" --digest "$ARTIFACTS"
 
 ### Phase 4 · Project-disjoint virtual corridors
 
-See the [frozen design](docs/phase4/PLAN.md), [results](docs/phase4/RUN_REPORT.md), [supplemental check](docs/phase4/DIAGNOSTIC.md) and [reproduction instructions](docs/phase4/REPRODUCE.md). This study uses the Phase 3 development partition and original coordinate-derived lines. It reads the private parent manifest, keeps fixed interval masks, records each stage under a separate revision, and joins saved predictions to hidden depths during scoring. The preprint source is in `paper/corridor`.
+See the [frozen design](docs/phase4/PLAN.md), [results](docs/phase4/RUN_REPORT.md), [supplemental check](docs/phase4/DIAGNOSTIC.md) and [reproduction instructions](docs/phase4/REPRODUCE.md). This study uses the Phase 3 development partition and original coordinate-derived lines. It reads the private parent manifest, keeps fixed interval masks, records each stage under a separate revision, and joins saved predictions to hidden depths during scoring. The historical methods draft remains in `paper/corridor`.
+
+### Phase 5 · Geographic evaluation and depth profiles
+
+Read the [execution record](docs/phase5/REPRODUCE.md) and [locked protocol](docs/phase5/HOLDOUT.md). The subsequent [residual study](docs/residual/PLAN.md) reuses development projects and never queries the geographic holdout. The current preprint is in `paper/preprint`.
 
 ## Persistent storage
 
@@ -136,4 +142,4 @@ Data stay in Modal Volume; raw files never need to pass through the controller. 
 
 ## What must be completed for submission
 
-See [the research protocol](docs/RESEARCH_PROTOCOL.md) and [arXiv plan](docs/JOURNAL_PLAN.md). Remaining work includes an audit of influential one-sided errors, explicit compute and label-efficiency analysis, layer and depth-specific SPT harmonization, indicator kriging for lithology, calibrated uncertainty, final protocol freeze, independent evaluation and publication checks. Real tunnel and deep hard-rock applications require independent evidence. The reserve is only a candidate pool. No final test has been conducted.
+See the [research protocol](docs/RESEARCH_PROTOCOL.md), [arXiv plan](docs/JOURNAL_PLAN.md) and [next experiment](docs/residual/NEXT.md). Future work includes independent calibration, verified alignments, joint predictions across multiple holes, label efficiency and external testing. The current data cannot establish operational reliability in deep tunnels.

@@ -32,12 +32,12 @@
 Independent Researcher
 \end{center}
 \subtopic{Abstract}
-We tested whether spatial distance-conditioned joint-embedding prediction (SD-JEPA) improves estimates of observed geological bedrock depth. We compared it with inverse distance weighting (IDW), kriging and supervised attention using South Korean borehole records. Across five development folds at a 100\,m exclusion radius, SD-JEPA reduced mean squared error (MSE) by 11.44\% relative to IDW. That advantage did not carry over to the locked geographic evaluation. At 1,175 paired sites in 410 previously excluded projects, root mean squared error was 8.687\,m for SD-JEPA, 8.364\,m for IDW and 8.275\,m for validation-selected kriging. Paired intervals included zero improvement. In a separate development experiment with contiguous virtual gaps, error depended strongly on whether both ends had measured bedrock. A single project with depths beyond the training range accounted for 89.0\% of SD-JEPA squared error in the one-sided 100\,m group. Only three two-sided sites qualified in the reserved corridors. Secondary experiments on penetration resistance and material classification gave mixed results. These findings support separate evaluation of interpolation, extrapolation and transfer to new projects.
+We tested whether spatial distance-conditioned joint-embedding prediction (SD-JEPA) improves estimates of observed bedrock depth from South Korean boreholes. Across five development folds at a 100\,m exclusion radius, SD-JEPA reduced mean squared error by 11.44\% relative to inverse distance weighting (IDW). At 1,175 paired sites in 410 previously excluded projects, root mean squared error (RMSE) was 8.687\,m for SD-JEPA, 8.364\,m for IDW and 8.275\,m for validation-selected kriging. Paired intervals included zero improvement. In virtual corridor gaps, one unusually deep project accounted for 89.0\% of SD-JEPA squared error in the one-sided 100\,m group. A subsequent model that learned a correction to IDW reduced development RMSE across 961 sites from 8.822 to 6.850\,m. The matched supervised model achieved 6.792\,m. The revised SD-JEPA's nominal 90\% intervals covered all observations in only 73.6\% of projects. The correction addressed the extreme depth error, while generalization and uncertainty calibration remain unresolved.
 
 \subtopic{1\quad Motivation}
 A borehole provides observations along a vertical line. Predicting rock depth between holes requires assumptions about horizontal continuity, local relief and the observation process. At a new project, a model may have access to neighboring logs on both sides, to logs on just one side, or only to distant measurements. Aggregating these situations can obscure important failures.
 
-IDW gives greater weight to nearby measurements \cite{shepard}. Kriging makes assumptions about means and spatial covariance \cite{cressie}. Joint-embedding predictive architectures instead learn to predict the representation of hidden information from visible context \cite{assran}. We adapt that objective to whole boreholes and compare it with direct supervision under matched sample draws and optimization steps. The key question is whether predictive pretraining adds value beyond the architecture and the shared measurements.
+IDW gives greater weight to nearby measurements \cite{shepard}. Kriging makes assumptions about means and spatial covariance \cite{cressie}. Joint-embedding predictive architectures learn to predict the representation of hidden information from visible context \cite{assran}. Applications include multimodal Earth observation \cite{anysat} and prediction of future states in video \cite{vjepa}. We adapt that objective to whole boreholes and compare it with direct supervision under matched sample draws and optimization steps. The key question is whether predicting hidden representations helps more than learning directly from the same measurements.
 
 We examine three related questions. How does performance change across spatial splits? Can a model interpolate across a contiguous gap with a fixed set of flank observations? Do the same principles help predict penetration counts and material classes at specific depths? Only the reserved bedrock evaluation uses previously excluded projects. The depth extensions and distance analyses are exploratory.
 
@@ -124,12 +124,12 @@ A post hoc rule used IDW with one-sided support and the five-seed mean SD-JEPA o
 The coordinate screen found only seven qualifying reserved projects. Of 25 queries, 11 had both measured depth and support in three projects. Only three sites in one project had two-sided support. Pooled RMSE was 6.095\,m for SD-JEPA, 7.692\,m for IDW and 7.776\,m for the post hoc rule. The rule did not improve transfer here. The sample cannot validate a spacing threshold or a general corridor ranking.
 
 \subtopic{6.3\quad Depth-resolved development experiments}
-We reused the project masks without requiring a rock encounter. At depths of 0.5, 1.5, \ldots, 19.5\,m we assigned the unique valid layer containing the depth, including its top and excluding its bottom. We retained the nine original material categories and kriged one-hot indicators, truncating negatives and normalizing. For SPT we used measured depths in $(0,20]$\,m, normal test status, 30\,cm penetration and 1--49 blows. We selected the nearest qualifying observation within 0.5\,m of the query depth at each visible hole. This estimates resistance conditional on a complete, uncapped test.
+We reused the project masks without requiring a rock encounter. At depths of 0.5, 1.5, \ldots, 19.5\,m we assigned the unique valid layer containing the depth, including its top and excluding its bottom. We retained the nine original material categories and kriged one-hot indicators \cite{journel}, truncating negatives and normalizing. For SPT we used measured depths in $(0,20]$\,m, normal test status, 30\,cm penetration and 1--49 blows. We selected the nearest qualifying observation within 0.5\,m of the query depth at each visible hole. This estimates resistance conditional on a complete, uncapped test.
 
 Each task used its own encoder with the measurement or class indicator, query depth and visible observation depth. We used four variants and five seeds per task, width 64, 400 warm-up and 800 supervised updates. Validation used cross-entropy for classes and standardized squared loss for SPT. For IDW and ordinary kriging we selected settings by validation Brier score or MSE. Every method saw the same eligible measurements.
 
 \newpage
-\topic{7\quad Findings and limitations}
+\topic{7\quad Depth results and model revision}
 \input{profiles.tex}
 \note{\textbf{Table 3.} Development results at observed depths. SPT errors are in blows per 30\,cm. Lower Brier score is better. Contact F1 scores a material change between consecutive paired depths 1\,m apart. Neural results average losses or classification metrics across seeds.}
 
@@ -137,11 +137,53 @@ The SPT comparison included 4,716 of 5,502 eligible tests at 946 holes. SD-JEPA 
 
 At 16,962 paired layer locations in 1,323 boreholes, indicator kriging achieved higher macro-F1 than the neural models. The neural methods had lower Brier scores. Among 377 sampled points in layers thinner than 1\,m, SD-JEPA macro-F1 fell to 0.290. There were 2,701 observed material changes in 15,636 adjacent depth pairs. Coarse sampling can miss thin layers and repeated contacts. This diagnostic cannot localize a boundary at sub-metre resolution.
 
-\subtopic{7.1\quad Conclusion}
-The geographic holdout reversed the apparent advantage of SD-JEPA over conventional methods in development. We found no consistent advantage from pretraining over an equally trained supervised model. Extreme one-sided errors suggest a need to test methods that preserve local levels beyond the training range. An adequately powered, independent corridor sample with verified alignments is needed before drawing operational conclusions. Ground-relative depth, incomplete penetration tests and censoring limit interpretation. These data cannot establish reliability in deep hard-rock tunnels.
+\subtopic{7.1\quad Learning a local depth correction}
+After the locked evaluation we returned to the 961 development queries. We asked whether a predictor could retain the local level at an unusually deep site. For anchor $a$, the inverse-distance mean of up to 16 nearest measured depths, we encoded $(d_j-a)/8$ for visible depth $d_j$, local weighted depth dispersion, log-transformed SPT means and availability masks. Spatial variants also received relative geometry. Each seed predicts a normalized correction $\mu$ and a positive Student $t$ scale $\sigma$ with four degrees of freedom. Its point estimate is $\max(0,a+8\mu)$ in metres. A common shift of all visible depths therefore shifts the forecast by the same amount until the zero bound intervenes.
+
+We fitted width-96 models with and without JEPA warm-up and explicit distance bias, using the same five seeds, masks and update counts as in Section 4. All variants retained spatial retrieval and IDW. For normalized target residual $z$ the supervised loss, up to a constant, was
+\[
+ \log\sigma+\tfrac52\log\!\left(1+\frac{(z-\mu)^2}{4\sigma^2}\right)
+       +0.4(z-\mu)^2+0.05\,L_{\mathrm{SPT}},
+\]
+where $L_{\mathrm{SPT}}$ is mean squared error over available transformed SPT means, zero when absent. We split the 222 paired validation queries by project within support type, using 122 to select checkpoints by the loss without the SPT term and 100 for interval calibration. Earlier model and IDW choices had used all 222 validation queries. The revised model has no independent test.
+
+\newpage
+\topic{8\quad How reliable are the predictions?}
+We used the mean of five forecasts $p_k$ and a spread proxy
+$s=[(2/5)\sum_{k=1}^5(8\sigma_k)^2+\mathrm{Var}_k(p_k)]^{1/2}$,
+where the first term uses the variance of an untruncated Student $t$. Earlier methods used unit spread. We calibrated as in Section 6.1 with project maxima of absolute error divided by $s$, multiplying the resulting factor by each query's spread. This comparison uses 10 one-sided and 30 two-sided calibration projects for all methods, fewer than in Section 6.1.
+
+\panel{uncertainty.png}
+\note{\textbf{Figure 2.} Ensemble RMSE and fraction of projects with every measured query inside its interval. The vertical line marks the 90\% target. All models use the same development queries.}
+\input{residual.tex}
+\note{\textbf{Table 4.} Pooled results for 961 development queries in 341 projects. Width and interval score (IS) refer to nominal 90\% intervals. Weighted interval score (WIS) combines 50\%, 80\% and 90\% levels. Errors, widths and scores are in metres. Lower scores are better.}
+
+At coverage $1-\alpha$, IS is width plus $2/\alpha$ times distance outside the interval. We added half the absolute point error to the sum of IS weighted by $\alpha/2$ and divided by 3.5 \cite{bracher}. This WIS uses the ensemble point estimate as the central forecast. These bands target whole projects, so we report site-level scores alongside simultaneous coverage.
+
+The residual SD-JEPA reduced MSE by 1.89\% against IDW (95\% paired project bootstrap interval $-6.54$\% to $+9.81$\%, 2,000 resamples). Relative to residual supervision, MSE increased by 1.71\% and WIS by 1.52\%. One-sided coverage reached only 69.8\% of projects. With a mean width of 15.82\,m there, its 90\% IS was 44.72\,m versus 40.20\,m for IDW.
+
+\newpage
+\topic{9\quad Interpretation and limits}
+\subtopic{9.1\quad What changed at the deep project?}
+For the six unusually deep holes the mean forecast moved from 64.64 to 144.73\,m against an observed 141.73\,m. All six revised 90\% intervals contained the observations. IDW alone gave 145.82\,m. Removing this project as a sensitivity check reversed the apparent improvement over the original network. Across the other 955 sites, ensemble RMSE was 6.863\,m for residual SD-JEPA and 6.397\,m for the original. The pooled 39.72\% reduction in MSE relative to the original model therefore depended on the deep project. Its paired 95\% project interval ran from $-27.48$\% to $+74.03$\%.
+
+The nominal gap and the distance between bounding holes answer different questions. In two-sided 100\,m gaps the residual model reduced MSE by 14.64\% against IDW, while in 200\,m gaps it increased MSE by 6.00\%. For actual bounding spans of 300--400 and 400--500\,m, gains were $+7.04$\% and $-7.15$\%, below both spacing targets in Table 2. These subgroup comparisons are exploratory.
+
+\subtopic{9.2\quad What can a spatial representation tell us?}
+A useful subsurface world model would represent multiple plausible arrangements of rock and soil consistent with the same sparse observations. One way to test such a model is to ask how its predictions across a gap change when another borehole becomes visible. Our encoder predicts missing representations from static context. Its scalar head supplies a separate location and scale at each query. Neither the head nor the project coverage calculation defines a joint distribution over coherent geological profiles.
+
+The supervised control shares the local reference level and also resolves the deep error. Removing explicit distance bias changed pooled residual RMSE from 6.850 to 6.838\,m with JEPA and from 6.792 to 6.797\,m with supervision. Our comparisons therefore provide little evidence that JEPA pretraining accounts for this gain. Small calibration sets, different project sizes and shifts in geology may all affect simultaneous coverage. The point estimators use observed rock encounters only. Censoring, ground-relative depth and incomplete penetration tests limit interpretation.
+
+\subtopic{9.3\quad Conclusion}
+The locked geographic test showed no reliable advantage over conventional baselines. The local correction improved extreme extrapolation in development at the cost of worse accuracy on the remaining projects. A new evaluation needs independent projects with verified alignments, separate calibration projects and prespecified tests of both interval coverage and width. The results cannot establish safe drilling intervals or reliability in deep hard-rock tunnels.
+
+\newpage
+\topic{Research record}
+\subtopic{Study sequence and reproducibility}
+The geographic forecasts were frozen and scored once before residual-model development. The companion archive records separate revisions for training, freezing, scoring and verification. It includes the development checks, spacing comparisons, all distance ablations and per-seed summaries. The two computational studies used one NVIDIA L40S at a time with PyTorch 2.5.1. The 40 profile fits and 20 residual fits took approximately 147 and 45 seconds in their respective training functions. These times exclude data preparation and scoring.
 
 \subtopic{Data, code and research disclosure}
-Data were derived from KoreaGeoTechDB v1.0 \cite{data}, licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. We applied quality filters, transformed coordinates, constructed spatial masks and computed aggregate results. The companion research archive includes code, configurations, checksums and aggregate tables. Source records and private run artifacts are excluded. Codex assisted with implementation, experiment execution, analysis and drafting. This version is prepared for author review.
+Data were derived from KoreaGeoTechDB v1.0 \cite{data}, licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. We applied quality filters, transformed coordinates, constructed spatial masks and computed aggregate results. The companion research archive includes code, configurations, checksums and aggregate tables. Source records and private run artifacts are excluded. Kursat Kilic proposed the research question and the spacing-based comparison. Codex assisted with implementation, experiment execution, analysis and drafting. This version is prepared for author review.
 
 \begingroup\small
 \input{main.bbl}

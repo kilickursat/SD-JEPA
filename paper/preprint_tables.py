@@ -38,3 +38,19 @@ for v in read('review2/contacts.csv'):
     z=y[m,'layer']
     rows.append([names[m],num(z['macro_f1']),num(z['brier']),num(v['f1']),num(y[m,'spt']['rmse'])])
 table('profiles',['Method','Macro-F1','Brier','Contact F1','SPT RMSE'],rows)
+
+extension=Path(sys.argv[2]).resolve()
+def ext(file):
+    return {r['method']:r for r in read(extension/file)
+            if r['group']=='all' and r.get('nominal','0.9')=='0.9'}
+score=ext('comparison.csv')
+coverage=ext('intervals.csv')
+rows=[]
+for method,label in [('residual_sdjepa','Residual SD-JEPA'),('residual_supervised','Residual supervised'),
+                     ('sdjepa','Original SD-JEPA'),('fallback','One-sided IDW rule'),
+                     ('idw','IDW'),('selected_kriging','Selected kriging'),('cokriging','Co-kriging')]:
+    r=score[method]
+    b=coverage[method]
+    rows.append([label,num(r['rmse']),pct(b['site_coverage']),pct(b['project_coverage']),
+                 format(float(b['width']),'.2f'),format(float(b['interval_score']),'.2f'),num(r['weighted_score'])])
+table('residual',['Method','RMSE','Sites','Projects','Width','IS','WIS'],rows)
