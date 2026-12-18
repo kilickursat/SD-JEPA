@@ -254,12 +254,16 @@ def test(run_id, commit, cfg, upstream, restart_reason=None):
 
 @app.function(**_opts('report'))
 def report(run_id, commit, cfg, upstream):
+    """Tables and figures; may be rerun (each attempt sealed under reports/<utc>)."""
     from sdjepa2.report import stage_report
     root = _root(run_id)
     _check(root, upstream)
-    attempt, final, t0 = _begin(root, 'report')
+    attempt, final, t0 = _begin(root / 'reports', _now())
     summary = stage_report(root, cfg, attempt)
-    return _finish(attempt, final, summary, commit, upstream, t0)
+    res = _finish(attempt, final, dict(files=sorted(summary['tex']) + sorted(summary['figures'])), commit,
+                  upstream, t0)
+    res['payload'] = summary
+    return res
 
 
 @app.function(**_opts('inspect'))

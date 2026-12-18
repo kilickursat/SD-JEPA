@@ -30,6 +30,7 @@ RATES = dict(cpu=0.0473, mem_gib=0.008, L4=0.74)
 UPSTREAM = {'prepare': ['cohort'], 'baselines': ['prepare'], 'develop': ['prepare', 'baselines'],
             'freeze': ['cohort', 'prepare', 'baselines', 'develop'], 'test': ['freeze'],
             'report': ['develop'], 'train': ['prepare']}
+OPTIONAL_UPSTREAM = {'report': ['test']}
 
 os.environ.setdefault('MODAL_SERVER_URL', 'https://api.modal.com')
 if Path('/root/.ccr/ca-bundle.crt').exists():
@@ -113,6 +114,10 @@ def upstream_digests(run_id, stage):
         if not found:
             raise SystemExit(f'no sealed {up} stage for {run_id} in the ledger')
         digests[up] = found[-1]['digest']
+    for up in OPTIONAL_UPSTREAM.get(stage, []):
+        found = [e for e in ledger() if e.get('run_id') == run_id and e.get('stage') == up and e.get('digest')]
+        if found:
+            digests[up] = found[-1]['digest']
     return digests
 
 
@@ -182,6 +187,17 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
         result = dict(saved=str(out.relative_to(ROOT)))
+    if a.stage == 'report':
+        import base64
+        payload = result.pop('payload')
+        dest = ROOT / 'paper/v2'
+        (dest / 'figures').mkdir(parents=True, exist_ok=True)
+        (dest / 'RESULTS.md').write_text(payload['markdown'] + '\n')
+        for k, v in payload['tex'].items():
+            (dest / k).write_text(v + '\n')
+        for k, v in payload['figures'].items():
+            (dest / 'figures' / k).write_bytes(base64.b64decode(v))
+        result['written_to'] = 'paper/v2'
     if isinstance(result, dict) and 'digest' in result:
         done['digest'] = result['digest']
     append(done)
