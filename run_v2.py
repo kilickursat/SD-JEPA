@@ -147,6 +147,7 @@ def main():
     append(dict(entry, event='start'))
     import modal
     fn = getattr(V, a.stage)
+    result = None
     try:
         with modal.enable_output(), V.app.run(environment_name=ENVIRONMENT, detach=True):
             if a.stage == 'preflight':
@@ -165,6 +166,9 @@ def main():
     except Exception as exc:
         append(dict(entry, event='error', utc_end=now(), error=repr(exc)[:2000]))
         raise
+    if result is None:
+        append(dict(entry, event='error', utc_end=now(), error='no result returned (connection lost)'))
+        raise SystemExit('no result returned; see the Modal dashboard and the ledger')
     done = dict(entry, event='done', utc_end=now(), result=result)
     if isinstance(result, dict) and 'digest' in result:
         done['digest'] = result['digest']
