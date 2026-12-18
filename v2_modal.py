@@ -69,14 +69,20 @@ def _root(run_id):
     return BASE / run_id
 
 
+def _plain(obj):
+    """JSON round trip so that results unpickle without numpy/torch on the controller."""
+    from sdjepa2.common import _default
+    return json.loads(json.dumps(obj, default=_default))
+
+
 def _versions():
     import numpy, pandas, scipy, pyproj
     v = dict(python=sys.version.split()[0], numpy=numpy.__version__, pandas=pandas.__version__,
              scipy=scipy.__version__, pyproj=pyproj.__version__)
     try:
         import torch
-        v['torch'] = torch.__version__
-        v['cuda'] = torch.version.cuda
+        v['torch'] = str(torch.__version__)
+        v['cuda'] = str(torch.version.cuda)
         if torch.cuda.is_available():
             v['gpu'] = torch.cuda.get_device_name(0)
     except Exception:          # torch is in the image; CPU stages simply record what exists
@@ -101,8 +107,8 @@ def _finish(attempt, final, summary, commit, upstream, t0):
     digest = seal(attempt, summary, meta)
     os.rename(attempt, final)
     volume.commit()
-    return dict(digest=digest, summary=summary, seconds=meta['seconds'], versions=meta['versions'],
-                function_call_id=meta['function_call_id'])
+    return _plain(dict(digest=digest, summary=summary, seconds=meta['seconds'], versions=meta['versions'],
+                       function_call_id=meta['function_call_id']))
 
 
 def _check(root, upstream):
@@ -124,9 +130,9 @@ def preflight(commit):
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(res.stdout + res.stderr)
     volume.commit()
-    tail = (res.stdout + res.stderr).strip().splitlines()[-15:]
-    return dict(returncode=res.returncode, tail=tail, log=str(out), seconds=round(time.time() - t0, 1),
-                versions=_versions(), function_call_id=modal.current_function_call_id())
+    tail = (res.stdout + res.stderr).strip().splitlines()[-60:]
+    return _plain(dict(returncode=res.returncode, tail=tail, log=str(out), seconds=round(time.time() - t0, 1),
+                       versions=_versions(), function_call_id=modal.current_function_call_id()))
 
 
 @app.function(**_opts('cohort'))
@@ -168,7 +174,7 @@ def smoke_gpu(commit, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=2))
     volume.commit()
-    return res
+    return _plain(res)
 
 
 @app.function(**_opts('train'))
@@ -183,7 +189,7 @@ def train(run_id, commit, cfg, upstream, variant, lr, seed):
     name = run_name(variant, lr, seed)
     out = root / 'train' / name
     if (out / 'done.json').exists():
-        return json.loads((out / 'done.json').read_text())
+        return json.loads((out / 'done.json').read_text())  # already plain JSON
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     dev = torch.device('cuda')
@@ -195,7 +201,7 @@ def train(run_id, commit, cfg, upstream, variant, lr, seed):
                 best_sha256=sha256_file(out / 'best.pt'), function_call_id=modal.current_function_call_id())
     save_json(out / 'done.json', done)
     volume.commit()
-    return done
+    return _plain(done)
 
 
 @app.function(**_opts('develop'))
