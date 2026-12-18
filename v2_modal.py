@@ -161,7 +161,7 @@ def baselines(run_id, commit, cfg, upstream):
     from sdjepa2.stages import stage_baselines
     root = _root(run_id)
     _check(root, upstream)
-    attempt, final, t0 = _begin(root, 'baselines')
+    attempt, final, t0 = _begin(root, cfg.get('baseline_stage', 'baselines'))
     summary = stage_baselines(root / 'prepare', cfg, attempt)
     return _finish(attempt, final, summary, commit, upstream, t0)
 
@@ -212,7 +212,8 @@ def develop(run_id, commit, cfg, upstream):
     root = _root(run_id)
     _check(root, upstream)
     attempt, final, t0 = _begin(root, 'develop')
-    summary = stage_develop(root / 'prepare', root / 'baselines', root / 'train', cfg, attempt)
+    summary = stage_develop(root / 'prepare', root / cfg.get('baseline_stage', 'baselines'), root / 'train', cfg,
+                            attempt)
     return _finish(attempt, final, summary, commit, upstream, t0)
 
 

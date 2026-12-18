@@ -107,13 +107,19 @@ def budget(cfg, this_call):
                 this_call_worst_usd=this_call, projected_worst_usd=round(total, 4))
 
 
-def upstream_digests(run_id, stage):
+def folder(cfg, stage):
+    return cfg.get('baseline_stage', 'baselines') if stage == 'baselines' else stage
+
+
+def upstream_digests(run_id, stage, cfg):
+    """Latest sealed digest of each upstream stage, keyed by its Volume folder name."""
     digests = {}
     for up in UPSTREAM.get(stage, []):
-        found = [e for e in ledger() if e.get('run_id') == run_id and e.get('stage') == up and e.get('digest')]
+        found = [e for e in ledger() if e.get('run_id') == run_id and e.get('stage') == up and e.get('digest')
+                 and e.get('folder', up) == folder(cfg, up)]
         if not found:
             raise SystemExit(f'no sealed {up} stage for {run_id} in the ledger')
-        digests[up] = found[-1]['digest']
+        digests[folder(cfg, up)] = found[-1]['digest']
     for up in OPTIONAL_UPSTREAM.get(stage, []):
         found = [e for e in ledger() if e.get('run_id') == run_id and e.get('stage') == up and e.get('digest')]
         if found:
@@ -151,8 +157,9 @@ def main():
         raise SystemExit('stopped: projected worst case exceeds USD 8; ask the author first')
     if a.dry_run:
         return
-    up = upstream_digests(run_id, a.stage)
-    entry = dict(stage=a.stage, run_id=run_id, commit=commit, utc_start=now(), worst_case_usd=wc,
+    up = upstream_digests(run_id, a.stage, cfg)
+    entry = dict(stage=a.stage, folder=folder(cfg, a.stage), run_id=run_id, commit=commit, utc_start=now(),
+                 worst_case_usd=wc,
                  budget=b, identity=ident, upstream=up, jobs=[list(j) for j in jobs if j])
     append(dict(entry, event='start'))
     import modal

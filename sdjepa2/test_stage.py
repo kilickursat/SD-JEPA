@@ -32,7 +32,8 @@ def evaluate_test(frozen, root, cfg, device, t_logs, t_spt, out):
     from .stages import ensemble_raw
     from .train import Atlas, load_model, predict
     root, out = Path(root), Path(out)
-    cohort, prep, base = root / 'cohort', root / 'prepare', root / 'baselines'
+    cohort, prep = root / 'cohort', root / 'prepare'
+    base = root / frozen['config'].get('baseline_stage', 'baselines')
     tm_ids = np.load(cohort / 'test_manifest.npz', allow_pickle=False)['site_id']
     atlas, qd = combined_atlas(prep, cohort, t_logs, t_spt)
     aux = hole_arrays(atlas)

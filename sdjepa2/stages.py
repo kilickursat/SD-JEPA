@@ -508,7 +508,7 @@ def stage_freeze(root, cfg, upstream, protocol_sha, commit, out):
     root, out = Path(root), Path(out)
     selection = json.loads((root / 'develop' / 'selection.json').read_text())
     calibration = json.loads((root / 'develop' / 'calibration.json').read_text())
-    params = json.loads((root / 'baselines' / 'params.json').read_text())['params']
+    params = json.loads((root / cfg.get('baseline_stage', 'baselines') / 'params.json').read_text())['params']
     from .common import sha256_file
     checkpoints = {}
     for v, info in selection['neural'].items():

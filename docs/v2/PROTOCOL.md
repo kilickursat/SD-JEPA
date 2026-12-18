@@ -209,3 +209,8 @@ Recorded on 18 December 2026, before any v2 stage read data:
    step at batch 64 (1.25 M parameters). Decision: 10,000 steps per run (640,000 episodes), which
    allows the full design of 4 variants × 2 learning rates at seed 0 plus seeds 1 and 2 for every
    variant at its selected learning rate (16 runs, about USD 4.3 expected).
+6. Baseline tuning grid widened (validation data only, before any neural result was inspected):
+   the first baseline stage (`baselines`, sealed, digest f7d14e2f…) selected values on the edge of
+   the grid (prior mixing ε = 0.2 for nearest neighbour, IDW and indicator kriging; GC mixing
+   α = 0.9). The grid was extended to ε ≤ 0.7, α ∈ {…, 0.95, 1.0} (α = 1 is pure IDW) and IDW
+   power 0.5; the re-tuned stage `baselines-grid2` is the one used downstream. Both are kept.
