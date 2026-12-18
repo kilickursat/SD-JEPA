@@ -205,6 +205,7 @@ Recorded on 18 December 2026, before any v2 stage read data:
    practical situation; during development only training-split sites and own-project sites are.
 4. Training queries are all training-split boreholes, sampled with project weights proportional
    to min(n, 8)/n so that each project contributes like the ≤ 8 evaluation queries.
-5. Compute is capped at USD 10 (docs/BUDGET.md). If the step budget measured on an L4 does not
-   allow 4 variants × 2 learning rates + 2 further seeds each, the no-distance variants receive
-   seed 0 only; this is decided before training and recorded here.
+5. Compute is capped at USD 10 (docs/BUDGET.md). Measured on an L4 before training: 0.095 s per
+   step at batch 64 (1.25 M parameters). Decision: 10,000 steps per run (640,000 episodes), which
+   allows the full design of 4 variants × 2 learning rates at seed 0 plus seeds 1 and 2 for every
+   variant at its selected learning rate (16 runs, about USD 4.3 expected).

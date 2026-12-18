@@ -121,6 +121,7 @@ def main():
     ap.add_argument('--restart-reason', default=None)
     ap.add_argument('--over-warn-approved', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--path', default='')
     a = ap.parse_args()
     cfg = json.loads(CONFIG.read_text())
     run_id = cfg['run_id']
@@ -159,6 +160,8 @@ def main():
             elif a.stage == 'train':
                 calls = [fn.spawn(run_id, commit, cfg, up, v, lr, s) for v, lr, s in jobs]
                 result = [c.get() for c in calls]
+            elif a.stage == 'inspect':
+                result = fn.remote(run_id, a.path)
             elif a.stage == 'test':
                 result = fn.remote(run_id, commit, cfg, up, a.restart_reason)
             else:
@@ -170,6 +173,11 @@ def main():
         append(dict(entry, event='error', utc_end=now(), error='no result returned (connection lost)'))
         raise SystemExit('no result returned; see the Modal dashboard and the ledger')
     done = dict(entry, event='done', utc_end=now(), result=result)
+    if a.stage == 'inspect':
+        out = ROOT / 'docs/v2/inspect' / a.path.replace('/', '__')
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
+        result = dict(saved=str(out.relative_to(ROOT)))
     if isinstance(result, dict) and 'digest' in result:
         done['digest'] = result['digest']
     append(done)

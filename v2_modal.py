@@ -39,18 +39,20 @@ RESOURCES = {
     'prepare': dict(cpu=2, memory=16384, gpu=None, timeout=1800),
     'baselines': dict(cpu=4, memory=16384, gpu=None, timeout=3600),
     'smoke_gpu': dict(cpu=2, memory=8192, gpu='L4', timeout=600),
-    'train': dict(cpu=2, memory=16384, gpu='L4', timeout=3600),
+    'train': dict(cpu=2, memory=16384, gpu='L4', timeout=1800, max_containers=8),
     'develop': dict(cpu=2, memory=32768, gpu=None, timeout=2400),
     'freeze': dict(cpu=1, memory=4096, gpu=None, timeout=600),
     'test': dict(cpu=4, memory=32768, gpu='L4', timeout=3600),
     'report': dict(cpu=1, memory=8192, gpu=None, timeout=900),
+    'inspect': dict(cpu=1, memory=2048, gpu=None, timeout=120),
 }
 
 
 def _opts(name, **extra):
     r = RESOURCES[name]
     o = dict(image=image, volumes={'/vol': volume}, cpu=(r['cpu'], r['cpu']), memory=(r['memory'], r['memory']),
-             timeout=r['timeout'], max_containers=1, retries=0, scaledown_window=5, startup_timeout=600,
+             timeout=r['timeout'], max_containers=r.get('max_containers', 1), retries=0, scaledown_window=5,
+             startup_timeout=600,
              env=dict(ENV, OMP_NUM_THREADS=str(r['cpu']), OPENBLAS_NUM_THREADS=str(r['cpu'])))
     if r['gpu']:
         o['gpu'] = r['gpu']
@@ -258,3 +260,15 @@ def report(run_id, commit, cfg, upstream):
     attempt, final, t0 = _begin(root, 'report')
     summary = stage_report(root, cfg, attempt)
     return _finish(attempt, final, summary, commit, upstream, t0)
+
+
+@app.function(**_opts('inspect'))
+def inspect(run_id, relpath):
+    """Return a small JSON file of a sealed development stage (never test outputs)."""
+    root = _root(run_id)
+    p = (root / relpath).resolve()
+    if root.resolve() not in p.parents or relpath.split('/')[0] in ('test',) or '.test.' in relpath:
+        raise PermissionError('not inspectable')
+    if p.suffix != '.json' or p.stat().st_size > 2_000_000:
+        raise ValueError('only small JSON files')
+    return json.loads(p.read_text())
