@@ -55,7 +55,7 @@ def identity():
 
 def git_state():
     dirty = [l for l in sh('git', 'status', '--porcelain').splitlines()
-             if l[3:] not in ('docs/v2/ledger.jsonl', 'docs/BUDGET.md')]
+             if l.split(None, 1)[1] not in ('docs/v2/ledger.jsonl', 'docs/BUDGET.md')]
     if dirty:
         raise SystemExit('git tree not clean: commit first')
     commit = sh('git', 'rev-parse', 'HEAD')
