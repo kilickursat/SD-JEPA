@@ -93,17 +93,45 @@ def reported_spend():
     return round(sum(float(r['cost']) for r in mine), 4), last
 
 
+def _hourly(e):
+    """Hourly cost of all containers of a ledger call (worst case = hourly x timeout)."""
+    import v2_modal as V
+    timeout = V.RESOURCES[e['stage']]['timeout']
+    return e.get('hourly_usd') or e.get('worst_case_usd', 0.0) * 3600 / timeout
+
+
 def budget(cfg, this_call):
+    """Reported spend + an upper bound of unreported spend + worst case of this call.
+
+    Unreported spend: for every call overlapping the period after the last reported full hour,
+    its container-hours in that period (finished calls) or its full worst case (calls still
+    running or without an end record), at the controller's rates, plus 10%."""
     spent, last = reported_spend()
-    # Calls not yet visible in billing: every call started after the last reported full hour
-    # (all calls since the cap was approved if billing shows nothing yet), counted at worst case.
     cutoff = datetime.fromisoformat(CAP_START).replace(tzinfo=timezone.utc)
     if last:
         cutoff = max(cutoff, datetime.fromisoformat(last).replace(tzinfo=timezone.utc) + timedelta(hours=1))
-    pending = sum(e.get('worst_case_usd', 0.0) for e in ledger()
-                  if e.get('event') == 'start' and datetime.fromisoformat(e['utc_start']) >= cutoff)
+    entries = ledger()
+    ends = {}
+    for e in entries:
+        if e.get('event') in ('done', 'error'):
+            ends.setdefault((e['stage'], e['utc_start']), e['utc_end'])
+    pending = 0.0
+    for e in entries:
+        if e.get('event') != 'start':
+            continue
+        start = datetime.fromisoformat(e['utc_start'])
+        end = ends.get((e['stage'], e['utc_start']))
+        if end is None:
+            pending += e.get('worst_case_usd', 0.0)
+            continue
+        end = datetime.fromisoformat(end)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        overlap = (end - max(start, cutoff)).total_seconds()
+        if overlap > 0:
+            pending += 1.1 * _hourly(e) * overlap / 3600
     total = spent + pending + this_call
-    return dict(reported_usd=spent, reported_through=last, unreported_worst_usd=round(pending, 4),
+    return dict(reported_usd=spent, reported_through=last, unreported_bound_usd=round(pending, 4),
                 this_call_worst_usd=this_call, projected_worst_usd=round(total, 4))
 
 
@@ -137,6 +165,7 @@ def main():
     ap.add_argument('--over-warn-approved', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--path', default='')
+    ap.add_argument('--jobs', default='', help='variant:lr:seed,...')
     a = ap.parse_args()
     cfg = json.loads(CONFIG.read_text())
     run_id = cfg['run_id']
@@ -146,8 +175,11 @@ def main():
     res = V.RESOURCES[a.stage]
     jobs = [None]
     if a.stage == 'train':
-        jobs = [(v, float(lr), int(s)) for v in a.variants.split(',') for lr in a.lrs.split(',')
-                for s in a.seeds.split(',')]
+        if a.jobs:
+            jobs = [(v, float(lr), int(s)) for v, lr, s in (j.split(':') for j in a.jobs.split(','))]
+        else:
+            jobs = [(v, float(lr), int(s)) for v in a.variants.split(',') for lr in a.lrs.split(',')
+                    for s in a.seeds.split(',')]
     wc = worst_case(res, len(jobs))
     b = budget(cfg, wc)
     print(json.dumps(dict(stage=a.stage, run_id=run_id, commit=commit, jobs=len(jobs), **b), indent=2))
@@ -159,7 +191,7 @@ def main():
         return
     up = upstream_digests(run_id, a.stage, cfg)
     entry = dict(stage=a.stage, folder=folder(cfg, a.stage), run_id=run_id, commit=commit, utc_start=now(),
-                 worst_case_usd=wc,
+                 worst_case_usd=wc, hourly_usd=round(wc * 3600 / res['timeout'], 5),
                  budget=b, identity=ident, upstream=up, jobs=[list(j) for j in jobs if j])
     append(dict(entry, event='start'))
     import modal
