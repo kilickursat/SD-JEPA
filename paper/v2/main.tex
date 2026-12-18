@@ -1,0 +1,373 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,microtype,xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\hypersetup{pdfauthor={Kursat Kilic},pdftitle={Predicting the log between boreholes}}
+\newcommand{\RESULT}[1]{\textcolor{red}{[#1]}}
+
+\title{Predicting the log between boreholes:\\[2pt]
+\large a pre-registered test of a spatial joint-embedding predictive architecture\\
+against geostatistics and layer correlation on 193{,}000 Korean borehole logs}
+\author{Kursat Kilic\\\normalsize Independent Researcher}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{abstract}
+\end{abstract}
+
+% =====================================================================================
+\section{Introduction}
+
+A site investigation samples the ground along a few vertical lines. Everything between those lines is
+inferred. In practice an engineering geologist correlates the layers seen in neighbouring boreholes,
+joins corresponding contacts and draws a cross-section; geostatistics replaces this judgement by a
+spatial covariance model and kriging \cite{journel,cressie}; distance weighting is the simplest
+interpolator \cite{shepard}. All three approaches rest on assumptions about lateral continuity that
+are rarely tested against held-out boreholes at scale, although the variability they must capture is
+large and well documented \cite{phoon}.
+
+National borehole databases now make such tests possible. KoreaGeoTechDB \cite{choi,data} releases
+295{,}851 South Korean borehole sites with layer descriptions and standard penetration tests (SPT).
+With hundreds of thousands of logs, a model can learn how stratigraphy varies with horizontal
+distance and depth from data rather than from a single assumed covariance. Self-supervised
+joint-embedding predictive architectures (JEPA) learn to predict the latent representation of hidden
+content from visible context \cite{assran,vjepa}, and related objectives with exponential-moving-
+average targets learn useful representations without labels \cite{byol}. A borehole hidden among its
+neighbours is a natural instance of this prediction problem.
+
+This paper asks one question and answers it with a pre-registered experiment: \emph{given the
+boreholes around an unobserved location, does a spatial distance-conditioned JEPA (SD-JEPA) predict
+the complete log at that location better than geostatistics and an algorithmic version of geological
+layer correlation, and is the JEPA objective responsible for any gain?} The contributions are:
+
+\begin{enumerate}
+\item A task definition that matches what an engineer needs between boreholes: the material class
+  every 0.5\,m to 40\,m depth, depth to rock with right-censoring, and SPT blow counts with refusal
+  censoring, all with calibrated probabilities (Section~\ref{sec:task}).
+\item SD-JEPA, a column-token transformer whose cross-attention from the unobserved column to every
+  depth of every neighbouring borehole carries a learned bias of horizontal offset and depth offset,
+  trained with a JEPA objective and censored likelihoods (Section~\ref{sec:model}).
+\item Strong, tuned conventional comparators: indicator kriging with class- and depth-specific fitted
+  variograms, and a layer-correlation interpolator that aligns the layer sequences of the two
+  flanking boreholes by dynamic programming \cite{nw,waterman} (Section~\ref{sec:baselines}).
+\item A test pool of 960 projects that no stage of this or earlier work had read, defined from site
+  quality codes before any outcome was loaded, a frozen protocol, and a single test
+  (Section~\ref{sec:protocol}). Negative results are reported as prominently as positive ones.
+\end{enumerate}
+
+% =====================================================================================
+\section{Related work}
+
+\paragraph{Spatial interpolation of ground conditions.} Inverse distance weighting \cite{shepard} and
+kriging \cite{cressie} are the standard interpolators of continuous properties; indicator kriging
+estimates probabilities of categorical classes by kriging class indicators \cite{journel}.
+Geotechnical properties vary inherently and are measured with error \cite{phoon}, which motivates
+probabilistic rather than single-valued predictions. Spatially structured validation is required
+because neighbouring observations are correlated \cite{roberts}.
+
+\paragraph{Stratigraphic correlation.} Correlating layer sequences between wells has long been cast as
+sequence alignment \cite{waterman}, the same dynamic programme used to align biological sequences
+\cite{nw}. Our layer-correlation comparator follows this idea, then interpolates matched contacts
+linearly in proportion to horizontal distance, which is how a cross-section is usually drawn by
+hand.
+
+\paragraph{Machine learning for the subsurface.} Machine learning in geoscience has a long history
+\cite{dramsch}. Most applications classify facies from logs or map surface hazards; learning the
+lateral prediction of full borehole logs from a national database, and testing it against
+geostatistics under a frozen protocol, is less common.
+
+\paragraph{Self-supervised predictive learning.} BYOL \cite{byol} and I-JEPA \cite{assran} predict
+the representation produced by a slowly moving target network from a different view or masked
+region; VICReg \cite{vicreg} prevents representational collapse with variance and covariance terms.
+JEPA objectives have been extended to video \cite{vjepa} and to multimodal Earth observation
+\cite{anysat}. We adapt the objective to borehole columns: the hidden view is an entire log.
+
+\paragraph{Probabilistic evaluation.} We score class probabilities with the Brier score \cite{brier}
+and the logarithmic score, both strictly proper \cite{gneiting}, recalibrate all methods by
+temperature scaling \cite{guo}, and attach split-conformal intervals to depth-to-rock predictions
+\cite{lei}.
+
+% =====================================================================================
+\section{Data}\label{sec:data}
+
+\subsection{Source and quality rules}
+KoreaGeoTechDB v1.0 \cite{choi,data} links project, site, layer, SPT and shear-wave velocity tables.
+We use the site identifier, project, coordinates (EPSG:5186, transformed to EPSG:5179), the site
+quality code \texttt{STRE} and the error counts of the child tables; layer tops, bottoms and the
+material code \texttt{LTYP} (fill, alluvial, colluvial and weathered soil, weathered, soft, medium and
+hard rock, others); and SPT depth, blow count, penetration and test code. Elevation, groundwater,
+descriptions and terrain attributes are not inputs. Depth is measured below the collar.
+
+Following the source paper's screening rules we keep sites with layers and no layer error, no counted
+SPT or velocity errors, a known project and coordinates inside South Korea, and remove complete
+groups of exactly coincident collars (13{,}380 sites). The raw file checksums are pinned and verified
+in every stage.
+
+\subsection{Development cohort and fresh test pool}
+The \emph{development cohort} D comprises the screened sites whose quality code is exactly
+\texttt{O} (no error) or \texttt{C} (coordinates corrected to match the address): 182{,}425 sites in
+11{,}742 projects. All earlier SD-JEPA experiments drew exclusively from these codes, so D is used
+only for development here.
+
+The \emph{fresh test pool} T comprises projects none of whose raw sites is coded exactly \texttt{O}
+or \texttt{C}. Their sites pass the same screen and are coded \texttt{G} (unreliable groundwater
+depth) and/or \texttt{E} (unreliable elevation) without \texttt{W} (wrong coordinates). The source
+authors retain such sites as usable; neither code concerns coordinates or layers, and neither field
+is used. We drop test sites within 5\,m of a development site (188 sites, possible re-registrations)
+and projects with fewer than three remaining sites. T contains 10{,}521 sites in 960 projects
+(9{,}749 coded \texttt{G}). It is project-disjoint from D but not spatially separated: the median
+distance from a test query to the nearest development site is 151\,m, and development boreholes may
+serve as context, as they would in practice. Test boreholes are more recent (median year of boring
+2014, against 2007 in D). Until the single test stage, only identifiers, quality codes, coordinates
+and the presence of child-table rows were read for T.
+
+\subsection{Log representation}
+Each log is binned into 80 cells of 0.5\,m from the collar to 40\,m. A cell is observed if its centre
+lies above the deepest layer bottom and takes the class of the layer containing its centre. Depth to
+rock is the top of the first soft, medium or hard rock layer; if none is logged it is right-censored
+at the termination depth. This definition reproduces the source field \texttt{BRDPG} to within 5\,cm
+at all 98{,}245 development sites where both exist. Only 53.9\% of development logs reach rock and
+the median log ends at 13.5\,m (interquartile range 8.0--21.0\,m), so censoring is the rule rather
+than the exception. An SPT in a cell is exact if the test code is normal, the penetration 30\,cm and
+$0<N<50$; tests with $N\ge 50$ are refusals, censored at 50; push and irregular tests are ignored
+(797{,}323 exact and 734{,}890 refusal cells in D).
+
+% =====================================================================================
+\section{Prediction task}\label{sec:task}
+
+For a query borehole at horizontal position $\mathbf{x}_0$ a method sees the context set
+$\mathcal{C}(\mathbf{x}_0)$: the $K=16$ nearest \emph{visible} boreholes within 1{,}000\,m, excluding
+the query itself and holes closer than 1\,m. For a development query, visible holes are the
+training-split sites and the other sites of the query's own project; for a test query, all
+development sites and the other sites of its own project. Context logs are complete; the query log is
+hidden. Every method receives exactly the same context set.
+
+A method returns, for every depth cell $d$, class probabilities $\hat p_{d}\in\Delta^{8}$; a
+distribution or point prediction for depth to rock; and a prediction of $\log(1+N)$ per cell.
+
+Queries are chosen without looking at outcomes. For each evaluation project we fit the principal axis
+of its collars and take up to eight boreholes at evenly spaced ranks along it. A query is
+\emph{bracketed} (interpolation, the primary setting) if visible holes of its own project lie on both
+sides along the axis within 300\,m, and \emph{one-sided} otherwise. Each query is predicted leave-one-
+out. In a \emph{spacing stress test} every query is predicted again after removing all visible holes
+within $r=50$, 100 and 200\,m ($r=0$ is the primary setting); the realised distance to the nearest
+remaining context hole is recorded. At $r=0$ the median nearest-context distance is 30--36\,m in the
+development splits.
+
+% =====================================================================================
+\section{Methods}
+
+\subsection{Conventional comparators}\label{sec:baselines}
+\emph{Depth prior}: training class frequencies per depth cell. \emph{Nearest neighbour}: the class
+of the closest context hole that observes the cell. \emph{IDW indicators}: inverse-distance-weighted
+class indicators over holes observing the cell \cite{shepard}. \emph{Indicator kriging}: ordinary
+kriging of each class indicator per cell \cite{journel}, with exponential variograms (nugget, sill,
+range) fitted by weighted least squares to experimental indicator variograms of the training split,
+separately for each of the nine classes and four depth bands (0--5, 5--10, 10--20 and 20--40\,m);
+negative estimates are clipped and the probabilities renormalised. \emph{Layer correlation (GC)}: the
+nearest context hole on each side of the query along its project axis (the two nearest if one side is
+empty) are reduced to layer sequences, aligned by Needleman--Wunsch dynamic programming \cite{nw,
+waterman} with a substitution score that penalises differences in stiffness order, and the thickness
+of every aligned layer is interpolated linearly by horizontal distance; unmatched layers taper to zero
+thickness. The resulting column is mixed with IDW indicators. Depth to rock is predicted by IDW and by
+ordinary kriging with a fitted variogram of the capped depth, and by flank interpolation for GC; SPT
+by IDW of $\log(1+N)$ over tests within $\pm1$\,m of each cell. Each probabilistic output is mixed
+with the depth prior by a weight $\varepsilon$. Powers, neighbour counts, $\varepsilon$ and the GC
+mixing weight were tuned on the validation split (Section~\ref{sec:protocol}).
+
+\subsection{SD-JEPA}\label{sec:model}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\small, node distance=4mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=#1},
+  box/.default=white, arr/.style={-{Latex[length=2mm]}, thick}]
+\node[box=blue!8] (ctx) {Context boreholes $j=1..K$\\ class, SPT, flags per 0.5\,m cell};
+\node[box=blue!15, right=of ctx] (enc) {Column encoder $f_\theta$\\ (2 transformer layers)};
+\node[box=blue!8, right=of enc] (tok) {$K\times 80$ depth tokens\\ + null token};
+\node[box=orange!15, below=8mm of enc] (bias) {Spatial bias $b_h(\Delta\mathbf{x}_j, \Delta z)$\\
+  $=\sum_{r} g_{hr}(\Delta\mathbf{x}_j)\,v_{hr}(\Delta z)$};
+\node[box=green!12, below=8mm of tok] (pred) {Predictor $g_\phi$: 3 $\times$\\ [cross-attn (+bias) $\to$\\
+  self-attn along depth $\to$ FFN]};
+\node[box=white, left=of bias] (q) {Query column:\\ depth embeddings only};
+\node[box=green!6, below=8mm of pred] (z) {80 predicted tokens $z_d$};
+\node[box=yellow!20, left=12mm of z] (heads) {Heads: class (CE), rock hazard\\ (censored), SPT Gaussian (censored)};
+\node[box=red!10, right=6mm of z] (jepa) {JEPA: $\| h(z_d) - \mathrm{LN}(\bar f(\text{query log}))_d \|^2$\\
+  $\bar f$ = EMA of $f_\theta$ (stop-gradient)};
+\draw[arr] (ctx) -- (enc); \draw[arr] (enc) -- (tok); \draw[arr] (tok) -- (pred);
+\draw[arr] (bias) -- (pred); \draw[arr] (q) -- (bias.west) ; \draw[arr] (q.south) |- (pred.west);
+\draw[arr] (pred) -- (z); \draw[arr] (z) -- (heads); \draw[arr] (z) -- (jepa);
+\end{tikzpicture}
+\caption{SD-JEPA. Every depth cell of the unobserved column attends to every depth cell of every
+context borehole; the attention logits carry a low-rank bias of horizontal offset and depth
+offset. The JEPA target is the latent encoding of the hidden log by an exponential-moving-average copy
+of the column encoder.}
+\label{fig:arch}
+\end{figure}
+
+\paragraph{Column encoder.} Each context borehole $j$ is a sequence of 80 cells with features
+$u_{jd}\in\mathbb{R}^{13}$: a one-hot class (zero if unobserved), an observed flag, the SPT value
+$\log(1+N)/\log 51$ and exact/refusal flags. A linear map plus a learned depth embedding and two
+pre-norm transformer layers \cite{vaswani} give tokens $t_{jd}=f_\theta(u_j)_d\in\mathbb{R}^{128}$.
+
+\paragraph{Distance-conditioned predictor.} The unobserved column starts from depth embeddings only.
+Each of three predictor layers applies (i) multi-head cross-attention from the 80 query cells to all
+$80K$ context tokens and a learned null token, (ii) self-attention along the query column and (iii) a
+feed-forward block. The cross-attention logit of head $h$ between query cell $d$ and context token
+$(j,d')$ is
+\begin{equation}
+\ell_{h,d,jd'} = \frac{q_{hd}^{\top}k_{h,jd'}}{\sqrt{d_h}} + \sum_{r=1}^{4} g_{hr}(\Delta\mathbf{x}_j)\,
+v_{hr}(z_{d'}-z_d),
+\end{equation}
+where $g$ is a small network of the horizontal offset $\Delta\mathbf{x}_j$ (its norm, $\log$-distance
+and direction) and $v$ of the depth offset. Unobserved and padded context cells are masked. The bias
+lets the model learn, for example, that a nearby hole is informative at the same depth and a distant
+one mainly about deeper, more continuous units. In the \emph{no-distance} ablation $g$ receives zeros,
+so the model knows which holes are nearest (retrieval is unchanged) but not how far they are.
+
+\paragraph{Outputs and losses.} Linear heads on the predicted tokens $z_d$ give class logits
+(cross-entropy over observed cells), a discrete hazard $\lambda_d=\sigma(w^\top z_d)$ of first rock in
+cell $d$, and a Gaussian $(\mu_d,\log\sigma_d)$ for $\log(1+N)$. With $S_d=\prod_{i<d}(1-\lambda_i)$,
+the depth-to-rock likelihood is $\lambda_{d^*}S_{d^*}$ if rock is logged in cell $d^*$, $S_{c}$ if the
+log ends without rock in cell $c$, and $S_{80}$ if rock lies below 40\,m. SPT refusals contribute
+$1-\Phi((\log 51-\mu_d)/\sigma_d)$. The supervised loss is
+$\mathcal{L}_{\mathrm{sup}}=\mathcal{L}_{\mathrm{CE}}+0.2\,\mathcal{L}_{\mathrm{rock}}+0.2\,
+\mathcal{L}_{\mathrm{SPT}}$.
+
+\paragraph{JEPA objective.} A target encoder $\bar f$, the exponential moving average of $f_\theta$
+(momentum $0.996\to1$), encodes the \emph{hidden} query log; the predictor output is projected by a
+two-layer network $h$ and regressed onto the layer-normalised target tokens over observed cells,
+$\mathcal{L}_{\mathrm{JEPA}}=\frac{1}{|O|}\sum_{d\in O}\|h(z_d)-\mathrm{LN}(\bar f(u_0))_d\|^2$,
+with a variance hinge on the online context tokens against collapse (weight 0.1) \cite{vicreg}.
+SD-JEPA is trained with $\mathcal{L}_{\mathrm{JEPA}}$ alone for the first 30\% of steps, then with
+$\mathcal{L}_{\mathrm{sup}}+0.5\,\mathcal{L}_{\mathrm{JEPA}}$.
+
+\paragraph{Supervised control and training.} The supervised control is the identical network trained
+with $\mathcal{L}_{\mathrm{sup}}$ only, on the same batches (drawn from a generator seeded by seed and
+step), for the same number of steps. Training episodes reproduce the evaluation geometry: a query is
+drawn from the training split with project weights proportional to $\min(n,8)/n$, its context is
+selected by the rule of Section~\ref{sec:task} after a random thinning radius
+$r\in\{0,25,50,100,200,400\}$\,m. All networks have 1.25\,M parameters and are trained for 10{,}000
+steps of 64 episodes with AdamW, cosine learning-rate decay and gradient clipping, on one NVIDIA L4
+(0.095\,s per step).
+
+\paragraph{Calibration.} For every method, a single temperature on log-probabilities is fitted on the
+calibration split, and a 90\% split-conformal half-width is fitted to absolute depth-to-rock errors
+\cite{guo,lei}. The neural forecast is the mean of three seeds' probabilities.
+
+% =====================================================================================
+\section{Experimental protocol}\label{sec:protocol}
+
+The protocol (repository file \texttt{docs/v2/PROTOCOL.md}) was written before any stage read data
+and amended, with dated reasons, only before the freeze. Development projects were split at random
+into training (84\%, 9{,}863 projects), validation (8\%, 940), calibration (4\%, 469) and
+development-test (4\%, 470) sets; normalising constants are fixed and variograms use training
+projects only. Validation (4{,}877 queries, 2{,}663 bracketed) selected the conventional tuning
+parameters, the learning rate of each neural variant ($3\cdot10^{-4}$ or $10^{-3}$, seed 0, lowest
+validation loss) and the conventional comparator for H1 (lowest calibrated validation Brier score on
+bracketed queries). The tuning grid of the conventional methods was widened once, on validation data,
+because the first optima lay on its edges. The calibration split (2{,}281 queries) fitted
+temperatures and conformal widths. The development-test split (2{,}287 queries) was examined once,
+before the freeze, as an exploratory check.
+
+\paragraph{Freeze and test.} A freeze stage recorded the code revision, the protocol digest, every
+selected setting, temperature and conformal width, the checkpoint hashes and the hash of the label-blind
+test manifest. The test stage verified all of them, read the test-pool logs for the first time and
+scored every method once.
+
+\paragraph{Endpoints and inference.} The primary endpoint is the multiclass Brier score of the
+material profile averaged over observed cells, averaged within each project over its bracketed
+queries and then over projects. Skill of method A over B is $1-\bar B_A/\bar B_B$. Two confirmatory
+hypotheses were tested at $r=0$: \textbf{H1} SD-JEPA versus the selected conventional comparator and
+\textbf{H2} SD-JEPA versus the supervised control. Each uses 2{,}000 paired bootstrap resamples of
+test projects and a Bonferroni-adjusted two-sided 97.5\% percentile interval; a hypothesis is supported
+if the lower limit exceeds zero. Seed sensitivity repeats the bootstrap with the three seeds resampled
+in every draw. All other comparisons are exploratory and carry unadjusted 95\% intervals.
+
+\paragraph{Compute and provenance.} All computation ran on Modal (CPU containers and L4 GPUs) under a
+pre-agreed cap of USD 10. Every stage is sealed with a SHA-256 manifest of its outputs and appended,
+with its code revision, package versions, budget check and returned summary, to a ledger in the
+repository.
+
+% =====================================================================================
+\section{Results}\label{sec:results}
+
+\input{results_body}
+
+% =====================================================================================
+\section{Discussion}
+
+\input{discussion}
+
+\section{Limitations}
+Depth is measured below the collar, not as elevation, because elevation is unreliable in the test pool
+by construction; a column-to-column model cannot exploit topography. Classes follow Korean logging
+practice and the nine \texttt{LTYP} codes. Boreholes cluster in projects and urban areas, so the
+spacing distribution of the test pool, not of a typical greenfield site, governs the averages. The test
+pool is project-disjoint and was never read during development, but it lies in the same national
+database and is more recent; transfer to other countries, logging conventions and sparser
+investigations is untested. The layer-correlation comparator is an algorithm, not a geologist: it
+cannot use regional geological knowledge, and a human interpreter could do better or worse. The JEPA
+target encodes the same log that supervision uses; no unlabeled logs were added.
+
+\section{Data and code availability}
+KoreaGeoTechDB v1.0 is available under CC BY 4.0 (DOI 10.5281/zenodo.19777659). The code, protocol,
+configuration, tests, stage ledger and the scripts that produced every table and figure are in the
+SD-JEPA repository; each table states the sealed stage it was generated from.
+
+\bibliographystyle{unsrt}
+\begin{thebibliography}{99}
+\bibitem{journel} A.~G. Journel. Nonparametric estimation of spatial distributions. \emph{Mathematical
+  Geology}, 15(3):445--468, 1983. doi:10.1007/BF01031292.
+\bibitem{cressie} N.~A.~C. Cressie. \emph{Statistics for Spatial Data}. Wiley, 1993.
+  doi:10.1002/9781119115151.
+\bibitem{shepard} D.~Shepard. A two-dimensional interpolation function for irregularly-spaced data. In
+  \emph{Proceedings of the 1968 23rd ACM National Conference}, pages 517--524, 1968.
+  doi:10.1145/800186.810616.
+\bibitem{phoon} K.-K. Phoon and F.~H. Kulhawy. Characterization of geotechnical variability.
+  \emph{Canadian Geotechnical Journal}, 36(4):612--624, 1999. doi:10.1139/t99-038.
+\bibitem{choi} I.~Choi et~al. KoreaGeoTechDB v1.0. \emph{Scientific Data}, 13:1800, 2026.
+  doi:10.1038/s41597-026-07719-w.
+\bibitem{data} I.~Choi et~al. KoreaGeoTechDB v1.0 [data set]. Zenodo, 2026.
+  doi:10.5281/zenodo.19777659.
+\bibitem{assran} M.~Assran, Q.~Duval, I.~Misra, P.~Bojanowski, P.~Vincent, M.~Rabbat, Y.~LeCun and
+  N.~Ballas. Self-supervised learning from images with a joint-embedding predictive architecture. In
+  \emph{CVPR}, 2023. arXiv:2301.08243.
+\bibitem{vjepa} M.~Assran et~al. V-JEPA 2: self-supervised video models enable understanding,
+  prediction and planning. arXiv:2506.09985, 2025.
+\bibitem{byol} J.-B. Grill et~al. Bootstrap your own latent: a new approach to self-supervised
+  learning. In \emph{NeurIPS}, 2020. arXiv:2006.07733.
+\bibitem{nw} S.~B. Needleman and C.~D. Wunsch. A general method applicable to the search for
+  similarities in the amino acid sequence of two proteins. \emph{Journal of Molecular Biology},
+  48(3):443--453, 1970. doi:10.1016/0022-2836(70)90057-4.
+\bibitem{waterman} M.~S. Waterman and R.~Raymond, Jr. The match game: new stratigraphic correlation
+  algorithms. \emph{Mathematical Geology}, 19(2), 1987. doi:10.1007/BF00898191.
+\bibitem{roberts} D.~R. Roberts et~al. Cross-validation strategies for data with temporal, spatial,
+  hierarchical, or phylogenetic structure. \emph{Ecography}, 40:913--929, 2017. doi:10.1111/ecog.02881.
+\bibitem{dramsch} J.~S. Dramsch. 70 years of machine learning in geoscience in review. \emph{Advances in
+  Geophysics}, 61:1--55, 2020. doi:10.1016/bs.agph.2020.08.002.
+\bibitem{vicreg} A.~Bardes, J.~Ponce and Y.~LeCun. VICReg: variance-invariance-covariance
+  regularization for self-supervised learning. In \emph{ICLR}, 2022. arXiv:2105.04906.
+\bibitem{anysat} G.~Astruc et~al. AnySat: one Earth observation model for many resolutions, scales,
+  and modalities. arXiv:2412.14123, 2024.
+\bibitem{brier} G.~W. Brier. Verification of forecasts expressed in terms of probability. \emph{Monthly
+  Weather Review}, 78(1):1--3, 1950. doi:10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2.
+\bibitem{gneiting} T.~Gneiting and A.~E. Raftery. Strictly proper scoring rules, prediction, and
+  estimation. \emph{Journal of the American Statistical Association}, 102(477):359--378, 2007.
+  doi:10.1198/016214506000001437.
+\bibitem{guo} C.~Guo, G.~Pleiss, Y.~Sun and K.~Q. Weinberger. On calibration of modern neural networks.
+  In \emph{ICML}, 2017. arXiv:1706.04599.
+\bibitem{lei} J.~Lei, M.~G'Sell, A.~Rinaldo, R.~J. Tibshirani and L.~Wasserman. Distribution-free
+  predictive inference for regression. \emph{Journal of the American Statistical Association},
+  113(523):1094--1111, 2018. doi:10.1080/01621459.2017.1307116.
+\bibitem{vaswani} A.~Vaswani et~al. Attention is all you need. In \emph{NeurIPS}, 2017.
+  arXiv:1706.03762.
+\end{thebibliography}
+\end{document}
