@@ -1,0 +1,12 @@
+{
+ "previous":"gap-825398321fa54b",
+ "score_stage":"score-461eadaca5",
+ "score_digest":"e65363bf048f21d8141409c46ae3ba25fc7b8b43ac27fbc9ec004db0fe78fa1b",
+ "catalog":"https://geo.ngu.no/api/features/grunnundersokelser_utvidet/collections/geotekniskborehull",
+ "bbox":[10.4,59.70,11.25,60.15],
+ "classes":["AS","F","WS","WR","SR","HR","CS","MR","OT"],
+ "depths":[2.5,5.5,10.5,15.5,19.5],
+ "seeds":[11,29,47,71,97],"mask_seed":60277,"cap":8,"context":16,"draws":256,
+ "hidden":64,"lr":0.0007,"batch":96,"pretrain":5,"supervised":9,"steps":80,
+ "bootstrap":2000,"levels":[0.5,0.8,0.9]
+}

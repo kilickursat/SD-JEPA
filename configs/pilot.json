@@ -1,0 +1,34 @@
+{
+  "seed": 42,
+  "max_sites": 20000,
+  "max_eval": 1000,
+  "block_m": 2000,
+  "k": 24,
+  "gaps_m": [
+    0,
+    25,
+    50,
+    100,
+    200,
+    500
+  ],
+  "max_radius_m": 5000,
+  "min_neighbors": 4,
+  "epochs_pretrain": 8,
+  "epochs_supervised": 12,
+  "batch": 128,
+  "hidden": 128,
+  "lr": 0.0005,
+  "steps_per_epoch": 100,
+  "bootstrap_reps": 500,
+  "split_mode": "block",
+  "gpu_hours_limit_note": "One L40S for all four variants, 3600s timeout, no retries or fallback",
+  "match_steps": true,
+  "extended_grid": true,
+  "validation_search_cap": 1200,
+  "analysis": "Exploratory. Compare every target and radial gap on paired support. Report BRDPG at 100m separately; no final holdout.",
+  "sensitivities": [
+    "Exclude SPT queries carrying any PR flag",
+    "Position inside or outside target-specific support hull"
+  ]
+}

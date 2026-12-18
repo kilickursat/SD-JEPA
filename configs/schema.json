@@ -1,0 +1,69 @@
+{
+  "record": "10.5281/zenodo.19777659",
+  "dictionary": "https://doi.org/10.1038/s41597-026-07719-w",
+  "site_id": [
+    "STID"
+  ],
+  "project_id": [
+    "PJID"
+  ],
+  "coordinate_fields": "xy",
+  "x": [
+    "LONK"
+  ],
+  "y": [
+    "LATK"
+  ],
+  "source_crs": "EPSG:5186",
+  "site_qc": [
+    "STRE"
+  ],
+  "layer_errors": [
+    "LREC"
+  ],
+  "spt_errors": [
+    "SREC"
+  ],
+  "vs_errors": [
+    "VREC"
+  ],
+  "bedrock": [
+    "BRDPG"
+  ],
+  "termination": [
+    "BBOT"
+  ],
+  "spt_averages": {
+    "N3": [
+      "MN03"
+    ],
+    "N5": [
+      "MN05"
+    ],
+    "N10": [
+      "MN10"
+    ],
+    "N15": [
+      "MN15"
+    ],
+    "N20": [
+      "MN20"
+    ]
+  },
+  "primary_keys": {
+    "project": "PJID",
+    "site": "STID",
+    "spt": "SPTID",
+    "layer": "LID",
+    "vs": "VSID"
+  },
+  "child_link": "STID",
+  "missing_numeric": -999,
+  "sha256": {
+    "koreageotechdb_layer_v1.0.csv": "1bc5b9d0de906792ed787576b07d8725777288757682881c0fd3bbe62cc53fed",
+    "koreageotechdb_vs_v1.0.csv": "c05995e28fd7ae108b8cd4fc5c881c95f49179aa8e3695e892d58cd634980062",
+    "koreageotechdb_project_v1.0.csv": "178251976f68d99f75a086184d119f7657d5875d1edd35191af8cc3a709fede3",
+    "koreageotechdb_spt_v1.0.csv": "91fd3623c56ca2cb8d76f092c86f3ac4cc87c192e97bf41c6f501f7c369a614f",
+    "koreageotechdb_site_v1.0.csv": "6336bd050e5e36870a8efd5c16e2f1a86277172bd18aa7dc1956893bfe344d07"
+  }
+}

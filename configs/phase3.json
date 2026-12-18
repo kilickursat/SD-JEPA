@@ -1,0 +1,12 @@
+{
+  "pilot": "pilot-20261217-045145-f7de00c1",
+  "pilot_config_sha256": "39b7e7283da724d35a4d2f5d80a5d5d88bff6d254594720e6343930fd8ed6d04",
+  "split_seed": 314159, "folds": 5, "block_m": 2000, "bootstrap_block_m": 10000,
+  "holdout_fraction_unused": 0.5, "reserve_buffer_m": 250, "max_validation_sites": 1000,
+  "training_seeds": [11, 29, 47, 71, 97], "bootstrap_reps": 2000,
+  "gaps_m": [0,25,50,100,200,500], "max_radius_m": 5000, "min_neighbors": 4, "k": 24,
+  "epochs_pretrain": 8, "epochs_supervised": 12, "steps_per_epoch": 100, "batch": 128,
+  "lr": 0.0005, "hidden": 128, "validation_search_cap": 1200,
+  "virtual": {"min_sites": 10, "aspect": 4.0, "min_span_m": 200, "half_width_m": 50,
+              "buffer_m": 25, "max_flank_m": 250, "lengths_m": [25,50,100,200,500]}
+}

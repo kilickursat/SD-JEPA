@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SD-JEPA   /   Borehole atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:#152f40;font:15px/1.52 system-ui,-apple-system,sans-serif}
+main{max-width:1390px;margin:auto;padding:0 clamp(13px,3vw,48px) 38px}header{padding:19px 0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #c5d5d8}
+.brand{font-size:17px;letter-spacing:.07em;font-weight:720;display:flex;align-items:center;gap:10px}.brand svg{width:34px}.tag,small,.eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;color:#496574;text-transform:uppercase}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3.2vw,43px);line-height:1.15;font-weight:620;letter-spacing:-.04em}h2{font-size:18px;font-weight:660;letter-spacing:-.02em}h3{font-size:15px}
+.intro{padding:25px 0 20px;display:flex;justify-content:space-between;gap:18px;align-items:flex-end;flex-wrap:wrap}.intro p{color:#516977;margin-top:7px}
+.controls,fieldset,.top,.tools,.legend,.statline{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+label,button,select{font:560 13px system-ui;color:inherit}select,button{padding:9px 14px;background:white;border:1px solid #b5c9ce;border-radius:6px;cursor:pointer;min-height:38px}select{padding-right:20px}button:hover,select:hover{border-color:#118476}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4396e7;outline-offset:2px}
+fieldset{gap:0;border:0;margin:0;padding:0}fieldset button{border-radius:0}fieldset button:first-child{border-radius:6px 0 0 6px}fieldset button:last-child{border-radius:0 6px 6px 0;border-left:none}button[aria-pressed=true]{background:#006c60;color:white;border-color:#006c60}
+.view{display:grid;grid-template-columns:1.78fr 1fr;gap:14px}
+.card{background:white;border:1px solid #d1dfe2;border-radius:12px;overflow:hidden;min-width:0}
+.dark{background:#102938;color:#e4f7fa;border-color:#102938;position:relative}
+.top{justify-content:space-between;padding:17px 20px 0}.tools{gap:6px}.dark button{color:#deedf3;border-color:#375664;background:#193948;font-size:12px;padding:6px 10px;min-height:32px}.dark button:hover{border-color:#8fdbce}.dark button[aria-pressed=true]{color:#99fae6;background:#204e54}.dark small{color:#92bdc4}
+canvas{display:block;width:100%;height:100%}.scene{height:389px;touch-action:none;cursor:grab}.scene:active{cursor:grabbing}.plan{height:202px}.sect{height:303px}
+.limits{font-size:12px;color:#a6c7d0;padding:4px 20px 15px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:9px;align-items:center}.limits label{font-size:12px;display:flex;align-items:center;gap:8px}
+input{accent-color:#008b7b;margin:0}input[type=range]{width:96px;accent-color:#74dac8}
+.statline{border-top:1px solid #d5e1e3;border-bottom:1px solid #d5e1e3;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:13px 16px}
+.statline b{font-size:21px;font-weight:640;display:block}.statline span{font-size:11.5px;color:#4c6675}
+.focus{padding:13px 17px}.focus .top{padding:0}.focus select{min-height:29px;padding:3px 6px}.focus p,.foot{font-size:13px;color:#435e6e;line-height:1.6;margin-top:8px}.focus p b{color:#0a7367}
+.legend{gap:9px 19px;font-size:12px;font-weight:520;padding:13px 3px}.legend span,.controls label{display:flex;align-items:center;gap:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%}.legend i.diamond{border-radius:1px;transform:rotate(45deg)}.legend i.band{width:16px;border-radius:2px;border:1px solid #49998f}
+.foot{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:15px 2px 7px}.foot h3{margin:0 0 3px;color:#16384a}
+.credit{border-top:1px solid #cedde1;font-size:12px;color:#415d6b;padding-top:16px;margin-top:14px;overflow-wrap:anywhere}
+a{color:#00746c}.note{padding:0 19px 16px;color:#577181;font-size:12px}.detail{font-size:12px;color:#536d78;letter-spacing:.01em}
+#layers{padding:0 0 6px}#layers i{border-radius:2px}
+@media(max-width:980px){.view{grid-template-columns:1fr}.plan{height:220px}.scene{height:350px}.sect{height:280px}.top{padding:14px 15px 0}.foot{grid-template-columns:1fr;gap:15px}}
+@media(max-width:560px){.tag{font-size:9px;max-width:130px;text-align:right}.controls{gap:7px}.intro{gap:12px}.scene{height:296px}.sect{height:260px}.statline b{font-size:18px}.tools button{font-size:11px}.legend{gap:8px 14px}.limits{padding-left:14px}.controls select{font-size:12px;padding:9px 6px}.controls label{font-size:12px}.plan{height:169px}h2{font-size:16px}}
+@media print{body{background:white}.dark{print-color-adjust:exact}.view{grid-template-columns:1.5fr 1fr}.tools,.limits label{display:none}.scene{height:340px}.card{break-inside:avoid}}
+#strata{padding:18px 22px;margin-top:16px}#strata h2{margin-bottom:5px}#strata p{font-size:13px;color:#47667e;margin:5px 0 12px}
+#intervals{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:7px}#intervals div{color:#334e60;background:#f5f8fa;padding:7px 10px;border-left:6px solid;font-size:12px}
+#intervals b{color:#193648;display:block;font-size:13px}#lith{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+</style></head><body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" fill="#006c60" rx="8"/><g fill="none" stroke="#fff" stroke-width="1.8"><path d="M6 11L15 8L22 11L28 9M6 17L15 14L22 17L28 15M6 23L15 20L22 23L28 21"/></g></svg>SD-JEPA</div><span class="tag">Field atlas &nbsp; / &nbsp; Research edition</span></header>
+<div class="intro"><div><h1>One more borehole</h1><p id="lead"></p></div>
+<div class="controls"><select id="case" aria-label="Choose a survey section"></select><select id="method" aria-label="Forecast method"><option value="sdjepa">SD-JEPA</option><option value="supervised">Supervised</option><option value="ordinary">Ordinary kriging</option><option value="idw">IDW</option></select>
+<fieldset aria-label="Change drilling stage"><button id="before">Before</button><button id="after">After reveal</button></fieldset></div></div>
+<div class="view">
+<section class="card dark"><div class="top"><div><small id="datum"></small><h2>3D borehole section</h2></div><div class="tools"><button id="terrain">Ground mesh</button><button id="vertical">Elevation</button><button id="reset">Reset view</button><button id="save">Save PNG</button></div></div>
+<canvas class="scene" id="scene" tabindex="0" aria-label="Drag or use arrow keys to rotate the three-dimensional borehole section. Individual holes are available in the borehole selector."></canvas>
+<div class="limits"><span>Drag to rotate · Vertical scale exaggerated</span><label>Depth scale <input id="scale" aria-label="Vertical scale" type="range" min="0.35" max="1.65" value="1" step=".05"></label></div></section>
+<section class="card"><div class="top"><h2>Plan view</h2><span class="detail">Local E / N · metres</span></div>
+<canvas id="plan" class="plan" aria-label="Local plan view of the selected gap with north pointing up"></canvas>
+<div class="statline"><div><span>Visible holes</span><b id="count"></b></div><div><span>Hidden RMSE</span><b id="error"></b></div><div><span>Inside 90% band</span><b id="inside"></b></div></div>
+<div class="focus"><div class="top"><h3>Inspect borehole</h3><select id="point" aria-label="Select a borehole"></select></div><p id="readout" aria-live="polite"></p></div>
+</section></div>
+<div class="legend"><span><i style="background:#496477"></i>Visible support</span><span><i class="diamond" style="background:#e26c25"></i>New hole R</span><span><i style="background:#8756b4"></i>Hidden observation</span><span><i style="background:#007e72"></i>Forecast</span><span><i class="band" style="background:#c3e6df"></i>90% range</span><span id="geometry"></span></div>
+<div id="layers" class="legend"></div>
+<section class="card">
+<div class="top"><h2>Rock depth along the virtual alignment</h2><div class="controls">
+<label><input id="truth" type="checkbox" checked> Show hidden truth</label>
+<label><input id="samples" type="checkbox" checked> Joint draws</label>
+<label><input id="bands" type="checkbox" checked> 90% ranges</label>
+<button id="sectionSave">Save PNG</button></div></div>
+<canvas class="sect" id="cross" aria-label="Rock depth by distance along the virtual alignment, with optional joint forecasts and intervals"></canvas>
+<div class="note" id="sectnote"></div>
+</section>
+<section class="card" id="strata"><div id="lith"><h2 id="strataTitle">Recorded intervals</h2><select id="layerhole" aria-label="Inspect the recorded layers of another hole"></select></div><p id="terrainInfo"></p><div id="intervals"></div>
+<p id="terrainNote"></p></section>
+<div class="foot"><div><h3>Read the section</h3><p>The center hole R is withheld until the reveal. Only its rock depth is added. Q holes stay hidden from the predictor at both stages. Their observations are shown for evaluation. S holes supply the original measurements. Select a hole on either map to inspect it.</p></div>
+<div><h3>Interpret uncertainty</h3><p>Fine lines connect 24 joint samples at the hidden locations. The shaded range uses separate Korean calibration projects and targets simultaneous coverage. Lines between holes are visual guides. Differences in vertical scale, survey practice and geology limit interpretation.</p></div></div>
+<div class="credit"><span id="credit"></span> · Local coordinates relative to R. Case labels are anonymized. Geometry determined case selection. <a href="https://doi.org/10.5281/zenodo.19777659">KoreaGeoTechDB</a> and <a href="https://geo.ngu.no/kart/nadag/">NGU NADAG</a>. No live data requests.</div>
+</main>
+<script>
+'use strict';
+const cases=__CASES__,colors=__COLORS__, $=s=>document.getElementById(s);
+const labels={F:'Fill',AS:'Alluvial soil',CS:'Colluvial soil',WS:'Weathered soil',WR:'Weathered rock',SR:'Soft rock',MR:'Medium rock',HR:'Hard rock',OT:'Other'};
+let terrainOn=true;
+let rec,hs,qs,focus,level=1,angle=-.43,tilt=.47,elevation=false,drag=null;
+const state={scene:[],plan:[],cross:[]},navy='#153548',teal='#007c71',orange='#de6924',purple='#8556aa';
+const finite=Number.isFinite,fmt=x=>x.toFixed(1),depth=x=>fmt(x)+' m',clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function canvas(id,dark=false){
+ const el=$(id),w=el.clientWidth,h=el.clientHeight,d=Math.min(3,Math.max(2,devicePixelRatio));
+ el.width=Math.round(w*d);el.height=Math.round(h*d);let ctx=el.getContext('2d');ctx.scale(d,d);
+ ctx.fillStyle=dark?'#102938':'white';ctx.fillRect(0,0,w,h);ctx.lineJoin=ctx.lineCap='round';state[id]=[];
+ function path(points,color,size=1,fill=null,dash=[]){if(!points.length)return;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill()}if(color){ctx.setLineDash(dash);ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([])}}
+ function dot(p,color,r=4,border='white',diamond=false){let[x,y]=p;ctx.fillStyle=color;ctx.strokeStyle=border;ctx.lineWidth=1.25;ctx.beginPath();if(diamond){ctx.moveTo(x,y-r*1.3);ctx.lineTo(x+r*1.3,y);ctx.lineTo(x,y+r*1.3);ctx.lineTo(x-r*1.3,y);ctx.closePath()}else ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();if(border)ctx.stroke()}
+ function text(p,s,c=navy,align='center',size=11,bold=500){ctx.fillStyle=c;ctx.textAlign=align;ctx.textBaseline='middle';ctx.font=bold+' '+size+'px system-ui';ctx.fillText(s,...p)}
+ function marker(p,a,dark=false){let c=a.kind==='new'?(level?'#fa9149':(dark?'#102938':'#fff')):a.kind==='support'?(dark?'#a6c2d5':'#496477'):(dark?'#bf99ff':purple);if(a===focus)dot(p,'#e7b34744',10,'#e9b750');dot(p,c,a.kind==='new'?5:4,a.kind==='new'?'#e47632':(dark?'#102938':'white'),a.kind==='new');state[id].push({p,a})}
+ return {ctx,w,h,path,text,dot,marker}
+}
+function color(a){return a.kind==='support'?'#647f92':a.kind==='new'?orange:purple}
+function nice(x){let f=10**Math.floor(Math.log10(x));return [1,2,5,10].find(n=>n*f>=x)*f}
+function plan(){
+ let {ctx,w,h,path,text,dot,marker}=canvas('plan'),dim=k=>[Math.min(...hs.map(a=>a[k])),Math.max(...hs.map(a=>a[k]))],ex=dim('e'),ny=dim('n');
+ let zoom=Math.min((w-80)/Math.max(15,ex[1]-ex[0]),(h-55)/Math.max(15,ny[1]-ny[0]));
+ let xy=(e,n)=>[w/2+zoom*(e-(ex[0]+ex[1])/2),h/2-zoom*(n-(ny[0]+ny[1])/2)];
+ let a=hs[0],b=hs.reduce((r,v)=>Math.abs(r.s)>Math.abs(v.s)?r:v),ds=b.s-a.s,dt=b.t-a.t,L=ds*ds+dt*dt;
+ let ux=(b.e*ds+b.n*dt)/L,uy=(b.n*ds-b.e*dt)/L,st=(s,t)=>xy(s*ux-(t-a.t)*uy,s*uy+(t-a.t)*ux);
+ ctx.save();ctx.beginPath();ctx.rect(15,9,w-30,h-21);ctx.clip();
+ for(let [z,col] of [[rec.gap/2+25,'#eff3f6'],[rec.gap/2,'#ddf2ee']])path([st(-z,-50),st(z,-50),st(z,50),st(-z,50)],null,0,col);
+ path([st(-450,0),st(450,0)],'#62908b',1,null,[4,4]);ctx.restore();
+ hs.forEach(v=>marker(xy(v.e,v.n),v));let [x,y]=xy(focus.e,focus.n);text([x,Math.max(12,y-15)],focus.id,navy,'center',11,700);
+ text([w-24,14],'N',navy,'center',10,700);path([[w-24,24],[w-29,41],[w-24,37],[w-19,41]],navy,1,navy);
+ let len=nice(30/zoom);path([[22,h-20],[22,h-15],[22+len*zoom,h-15],[22+len*zoom,h-20]],navy,1.5);text([30+len*zoom,h-16],len+' m',navy,'left',10);
+}
+function section(){
+ let {ctx,w,h,path,text,dot,marker}=canvas('cross');
+ let [x0,x1]=[Math.min(-rec.gap/2-30,...hs.map(a=>a.s))-16,Math.max(rec.gap/2+30,...hs.map(a=>a.s))+16];
+ let step=nice((x1-x0)/(w<600?5:10)),max=Math.max(1,...hs.map(a=>a.d),...rec.predictions[$('method').value].flat().map(a=>Math.max(...a)));
+ let dz=nice(max/5),zmax=Math.ceil(max/dz)*dz,u=s=>42+(w-64)*(s-x0)/(x1-x0),v=d=>24+(h-78)*d/zmax;
+ for(let [a,col] of [[rec.gap/2+25,'#f2f5f7'],[rec.gap/2,'#eaf7f4']]){ctx.fillStyle=col;ctx.fillRect(u(-a),v(0),u(a)-u(-a),v(zmax)-v(0))}
+ for(let x=Math.ceil(x0/step)*step;x<x1;x+=step){path([[u(x),v(0)],[u(x),v(zmax)]],x===0?'#dd8a51':'#d6e4e7',1,null,[3,4]);text([u(x),h-37],String(Math.round(x)),'#506775')}
+ for(let j=0;j<zmax+.001;j+=dz){path([[u(x0),v(j)],[u(x1),v(j)]],'#dce6e9',.85);text([31,v(j)],Number(j.toFixed(1)),navy,'right',10)}
+ text([12,10],'Depth (m)',navy,'left',11,650);text([u(0),12],'R',orange,'center',11,700);text([w/2,h-12],'Along-axis distance from R (m)',navy,'center',11,620);
+ let line=k=>qs.map(a=>[u(a.s),v(a.pred[k])]);
+ if($('bands').checked){path([...line(1),...line(2).reverse()],null,0,'#24a48c2e');qs.forEach(a=>path([[u(a.s),v(a.pred[1])],[u(a.s),v(a.pred[2])]],'#55a69c',2))}
+ if($('samples').checked)for(let j=3;j<27;j++)path(line(j),'#268d7a38',1);
+ path(line(0),teal,2.4);qs.forEach(a=>{dot([u(a.s),v(a.pred[0])],teal,4);state.cross.push({p:[u(a.s),v(a.pred[0])],a})});
+ hs.forEach(a=>{if((a.kind==='new'&&!level)||(a.kind==='test'&&!$('truth').checked))return;
+ if(a.kind!=='test')path([[u(a.s),v(0)],[u(a.s),v(a.d)]],color(a)+'88',1.5);
+ marker([u(a.s),v(a.d)],a)});
+}
+function scene(){
+ let {ctx,w,h,path,text,dot,marker}=canvas('scene',true);
+ let collar=a=>elevation?a.z:0;
+ let lo=Math.min(...hs.map(a=>a.s),-rec.gap/2)-20,hi=Math.max(...hs.map(a=>a.s),rec.gap/2)+20;
+ let zh=Math.max(...hs.map(collar)),zl=Math.min(...hs.map(a=>collar(a)-Math.max(a.d,...a.layers.map(l=>l[1]),...(a.pred||[]))));
+ let a0=(hi+lo)/2,span=hi-lo,sz=+$('scale').value*.57/Math.max(1,zh-zl),si=Math.sin(angle),co=Math.cos(angle),st=Math.sin(tilt),ct=Math.cos(tilt);
+ function proj(s,t,z){let x=(s-a0)/span*2.1,y=t/span*2.1;return [co*x-si*y,(si*x+co*y)*st-(z-zh)*sz*ct]}
+ let corners=[];for(let s of [lo,hi])for(let t of [-55,55])for(let z of [zl,zh])corners.push(proj(s,t,z));
+ let [x0,y0]=[0,1].map(k=>Math.min(...corners.map(p=>p[k]))),[x1,y1]=[0,1].map(k=>Math.max(...corners.map(p=>p[k])));
+ let f=Math.min((w-80)/(x1-x0),(h-69)/(y1-y0));
+ function xyz(s,t,z){let [x,y]=proj(s,t,z);return [w*.5+(x-(x0+x1)/2)*f,h*.5+(y-(y0+y1)/2)*f]}
+ let P=(a,d=0)=>xyz(a.s,a.t,collar(a)-d);
+ let g=rec.gap/2,bg='#254554';
+ function floor(a,b,col){path([xyz(a,-50,zl),xyz(b,-50,zl),xyz(b,50,zl),xyz(a,50,zl)],'#335464',.8,col)}
+ floor(lo,hi,'#193846');floor(-g,g,'#1e4b50');
+ for(let t of [-50,-25,0,25,50])path([xyz(lo,t,zl),xyz(hi,t,zl)],t?'#39606d':'#62bbae',.85,null,t?[]:[4,4]);
+ let front=co>=0?50:-50,step=nice(span/(w<500?4:7));
+ for(let i=Math.ceil(lo/step)*step;i<=hi;i+=step){path([xyz(i,-50,zl),xyz(i,50,zl)],'#39606d',.8);let [x,y]=xyz(i,front,zl);text([x,y+14],i+' m','#9abac6','center',10)}
+ let side=co>=0?lo:hi;
+ path([xyz(side,front,zl),xyz(side,front,zh)],'#537581');
+ for(let j=0;j<=4;j++){let z=zl+(zh-zl)*j/4;let [x,y]=xyz(side,front,z);text([x-6,y],fmt(z),'#9abac6','right',10)}
+ if(terrainOn&&elevation)for(const t of rec.triangles||[]){
+    let pts=t.map(i=>P(hs[i]));path([...pts,pts[0]],'#b9ce7599',.8,'#adce6833');
+ }
+ let line=k=>qs.map(a=>P(a,a.pred[k]));
+ if($('bands').checked){
+    path([...line(1),...line(2).reverse()],null,0,'#3aead820');
+    qs.forEach(a=>path([P(a,a.pred[1]),P(a,a.pred[2])],'#23dec85e',6));
+ }
+ if($('samples').checked)for(let k=3;k<27;k++)path(line(k),'#70dbce40',1.1);
+ path(line(0),'#72f4db',2);
+ for(let a of [...hs].sort((a,b)=>P(a)[1]-P(b)[1])){
+    let top=P(a),draw=a.kind==='support'||(a.kind==='new'?level:$('truth').checked);
+    path([top,xyz(a.s,a.t,zl)],'#6f9ca375',1,null,[2,4]);
+    if(draw){
+       path([top,P(a,a.d)],a.kind==='support'?'#a6becb':a.kind==='new'?'#f79a57':'#bb9bea',3);
+       for(let [u,v,c] of a.layers)path([P(a,u),P(a,v)],colors[c]||'#b1b1b1',w>500?6:4);
+       dot(P(a,a.d),a.kind==='new'?'#ff954d':a.kind==='support'?'#bcd6e4':'#cdaaff',4,'#102938',true);
+    }
+    if(a.pred){dot(P(a,a.pred[0]),'#56ecd0',3.6,'#052336');state.scene.push({a,p:P(a,a.pred[0])})}
+    marker(top,a,true);
+ }
+ for(let a of [hs[0],focus]){let [x,y]=P(a);text([x,y-18],a.id,a===hs[0]?'#ffad79':'#f2d186','center',12,700)}
+ text([18,16],elevation?'Elevation (m)':'Height relative to collar (m)','#9abac6','left',11);
+ text([w-18,h-11],'Along axis (m)','#9abac6','right',11);
+}
+function draw(){
+ const pred=rec.predictions[$('method').value][level];
+ qs.forEach((a,i)=>a.pred=pred[i]);
+ $('datum').textContent=elevation?({ground:'Log elevations · datum unverified',dem:'90 m DEM elevations','5941':'EPSG 5941 • NN2000','5776':'EPSG 5776 • NN54'})[rec.datum]:'Collars at zero';
+ $('terrain').hidden=!elevation||!rec.triangles?.length;$('terrain').setAttribute('aria-pressed',terrainOn);
+ $('vertical').hidden=!rec.datum;$('vertical').setAttribute('aria-pressed',elevation);
+ $('before').setAttribute('aria-pressed',!level);$('after').setAttribute('aria-pressed',!!level);
+ $('point').value=focus.id;
+ $('count').textContent=hs.length-qs.length-1+level;
+ $('error').textContent=depth(Math.sqrt(qs.reduce((s,a)=>s+(a.pred[0]-a.d)**2,0)/qs.length));
+ $('inside').textContent=qs.filter(a=>a.d>=a.pred[1]&&a.d<=a.pred[2]).length+' / '+qs.length;
+ let r=focus,info=r.kind==='new'?(level?'Revealed rock depth '+depth(r.d):'Rock depth withheld until reveal.'):r.kind==='support'?'Support depth '+depth(r.d):'Prediction <b>'+depth(r.pred[0])+'</b> · 90% range '+fmt(r.pred[1])+'–'+depth(r.pred[2])+($('truth').checked?' · Observed '+depth(r.d):'');
+ $('readout').innerHTML=info+'<br>Along axis '+depth(r.s)+' · Offset '+depth(r.t)+(elevation?' · Collar '+depth(r.z):'');
+ $('geometry').textContent='Bounding span '+(rec.span?depth(rec.span)+' in plan · '+depth(rec.chain)+' along axis':'unavailable with one flank');
+ $('sectnote').textContent=rec.gap+' m virtual gap in green, plus a 25 m exclusion on either side. Depth is measured below each collar. Scores use the displayed, rounded values.';
+ $('layerhole').value=r.id;
+ $('strataTitle').textContent=rec.role==='dev'?'Stratigraphy and terrain':'Ground elevation and rock depth';
+ const metric=v=>finite(v)?depth(v):'unavailable';
+ $('terrainInfo').textContent=rec.role==='dev'?'Log elevation '+metric(r.ground)+' · 90 m DEM '+metric(r.dem)+' · Slope '+(finite(r.slope)?fmt(r.slope)+'°':'unavailable')+' · Mapped surface geology — '+(r.geology||'unavailable'):'Reported ground '+metric(r.z)+' · '+(rec.datum==='5941'?'NN2000':'NN54')+' · The selected NADAG records do not supply layer logs.';
+ const visible=r.kind==='support'||(r.kind==='new'?level:$('truth').checked);
+ $('intervals').replaceChildren();
+ if(visible)r.layers.forEach(([top,bottom,code],i)=>{
+   let row=document.createElement('div'),name=document.createElement('b');
+   name.textContent=labels[code]+' · '+code;row.style.borderColor=colors[code];row.append(name,top.toFixed(2)+'–'+bottom.toFixed(2)+' m');
+   if(r.uscs?.[i])row.append(document.createElement('br'),'USCS '+r.uscs[i]);
+   if(r.descriptions?.[i]){
+      const detail=document.createElement('details'),title=document.createElement('summary');title.textContent='Original log · 한국어';
+      detail.style.overflowWrap='anywhere';detail.style.cursor='pointer';detail.append(title,r.descriptions[i]);row.append(detail);
+   }
+   $('intervals').append(row)
+ });
+ $('terrainNote').textContent=(!visible?'The selected log is hidden. ':rec.role==='dev'?'Intervals use depth below each collar. USCS is shown where available. ':'')+'Olive triangles interpolate ground between collars with edges up to 120 m. They are a display guide. Terrain and layer records do not enter the depth forecast.';
+ plan();section();scene()
+}
+function choose(){
+ rec=cases[+$('case').value];hs=rec.holes;qs=hs.filter(a=>a.kind==='test');focus=qs[0];elevation=!!rec.datum;
+ $('point').replaceChildren(...hs.map(a=>new Option(a.id+' · '+(a.kind==='test'?'Hidden':a.kind==='new'?'Reveal':'Support'),a.id)));
+ $('layerhole').replaceChildren(...hs.map(a=>new Option(a.id,a.id)));
+ $('lead').textContent=(rec.role==='dev'?'Korean development':'Norwegian transfer')+' · '+rec.gap+' m gap · '+(rec.sides===2?'Two flanks':'One flank')+' · '+qs.length+' hidden holes';
+ $('credit').textContent=rec.owner;
+ let codes=new Set(hs.flatMap(a=>a.layers.map(l=>l[2])));
+ $('layers').innerHTML=codes.size?'Source layers '+Object.keys(colors).filter(k=>codes.has(k)).map(k=>'<span><i style="background:'+colors[k]+'"></i>'+k+' · '+labels[k]+'</span>').join(''):'';
+ angle=-.43;tilt=.47;draw()
+}
+cases.sort((a,b)=>a.label.localeCompare(b.label));
+for(const [role,title] of [['dev','South Korea · Development'],['external','Norway · Transfer']]){
+ const group=document.createElement('optgroup');group.label=title;
+ cases.forEach((r,i)=>{if(r.role===role)group.append(new Option(r.label+' · '+(r.sides===2?'Two sides':'One side'),i))});
+ $('case').append(group);
+}
+function fromLink(){
+ const requested=cases.findIndex(r=>r.label===location.hash.slice(1));
+ $('case').value=String(requested<0?Math.max(0,cases.findIndex(a=>a.label==='KR-03')):requested);choose();
+}
+window.addEventListener('hashchange',fromLink);
+$('case').onchange=choose;
+$('layerhole').onchange=()=>{focus=hs.find(a=>a.id===$('layerhole').value);draw()};
+$('terrain').onclick=()=>{terrainOn=!terrainOn;draw()};
+$('method').onchange=draw;$('point').onchange=()=>{focus=hs.find(a=>a.id===$('point').value);draw()};
+$('before').onclick=()=>{level=0;draw()};$('after').onclick=()=>{level=1;draw()};
+$('vertical').onclick=()=>{elevation=!elevation;draw()};
+$('scale').oninput=scene;$('reset').onclick=()=>{angle=-.43;tilt=.47;$('scale').value=1;scene()};
+for(let k of ['truth','samples','bands'])$(k).onchange=draw;
+for(let k of ['scene','plan','cross']){
+ const el=$(k);
+ el.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,angle,tilt];el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(drag&&k==='scene'){angle=drag[2]+(e.clientX-drag[0])*.008;tilt=clamp(drag[3]+(e.clientY-drag[1])*.007,.10,1.42);scene()}});
+ el.addEventListener('pointercancel',()=>drag=null);
+ el.addEventListener('pointerup',e=>{
+    if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6){let r=el.getBoundingClientRect(),d=({p})=>Math.hypot(p[0]+r.x-e.clientX,p[1]+r.y-e.clientY),a=state[k].slice().sort((a,b)=>d(a)-d(b))[0];if(a&&d(a)<22){focus=a.a;draw()}}
+    drag=null;
+ });
+}
+$('scene').onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();angle+=e.key==='ArrowLeft'?-.13:e.key==='ArrowRight'?.13:0;tilt=clamp(tilt+(e.key==='ArrowUp'?.09:e.key==='ArrowDown'?-.09:0),.1,1.42);scene()}};
+function save(k){let a=document.createElement('a');a.download=rec.label+'-'+$('method').value+'-'+(level?'after':'before')+'-'+k+'.png';a.href=$(k).toDataURL();a.click()}
+$('save').onclick=()=>save('scene');$('sectionSave').onclick=()=>save('cross');
+window.addEventListener('resize',draw);fromLink()
+</script></body></html>

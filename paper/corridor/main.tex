@@ -1,0 +1,106 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,booktabs,graphicx,xcolor,fancyhdr}
+\usepackage[left=0.92in,right=0.92in,top=0.96in,bottom=0.93in,headheight=15pt]{geometry}
+\usepackage[colorlinks=true,allcolors=teal,pdftitle={Bedrock depth across virtual corridor gaps}]{hyperref}
+\definecolor{ink}{HTML}{192F40}
+\definecolor{ocean}{HTML}{006E67}
+\definecolor{fog}{HTML}{446074}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{ocean}SD-JEPA \quad / \quad VIRTUAL CORRIDORS}
+\fancyhead[R]{\small\sffamily\color{fog}Methods and results draft}
+\fancyfoot[L]{\small\sffamily\color{fog}KoreaGeoTechDB v1.0 \quad / \quad Development study}
+\fancyfoot[R]{\small\sffamily\color{ocean}\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0.35pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\topic}[1]{\par{\sffamily\bfseries\LARGE\color{ink}#1\par}\smallskip}
+\newcommand{\subtopic}[1]{\par\smallskip{\sffamily\bfseries\large\color{ocean}#1\par}\nopagebreak}
+\newcommand{\note}[1]{\par{\small\color{fog}#1\par}}
+\newcommand{\panel}[1]{\par\noindent\makebox[\linewidth]{\includegraphics[width=.94\linewidth]{#1}}\par}
+\renewcommand{\arraystretch}{1.14}
+\linespread{1.055}
+\begin{document}
+\color{ink}
+\raggedbottom
+\topic{Bedrock prediction across virtual corridor gaps}
+We compared a spatial distance-conditioned joint-embedding predictive architecture (SD-JEPA) with geostatistical and supervised methods on 100\,m and 200\,m gaps. The primary analysis used 678 query boreholes in 235 projects with observed bedrock on both sides. SD-JEPA had a root mean squared error (RMSE) of 5.401\,m. The paired intervals for its improvement over each comparator included zero.
+
+\panel{skill.png}
+\note{\textbf{Figure 1.} The reference is the full, multi-property SD-JEPA. Each interval resamples whole projects. A negative estimate indicates a lower squared error for the comparator.}
+
+\subtopic{Two-sided results across both lengths}
+\input{primary.tex}
+\note{\textbf{Table 1.} Errors are in metres. MAE denotes mean absolute error. Bias is prediction minus observation. Validation selected simple kriging from three univariate kriging families. The last column shows the relative reduction in MSE achieved by SD-JEPA.}
+
+The lowest pooled RMSE came from supervised attention without explicit distance features. All neural variants used the same spatially selected neighbors. The small differences among neural models provide no clear evidence for an added benefit from JEPA pretraining. Predictions with support on only one side showed substantially larger errors.
+
+\newpage
+\topic{Project separation and observation masks}
+\subtopic{From locations to virtual alignments}
+We used KoreaGeoTechDB v1.0, a public collection of South Korean borehole records. The strict cohort retained 164,488 sites after coordinate, identifier, record quality, target availability and coincident-location checks. We restricted this experiment to the 120,964 sites in the earlier development partition. The prospective reserve, its projects and its buffer remained excluded.
+
+An earlier coordinate-only audit identified 679 elongated projects. A virtual line followed the first principal axis of a project's positions. The ratio of along-axis to transverse spread was at least four. At least ten distinct positions fell within 50\,m of the axis and spanned at least 200\,m. These fitted lines approximate a sampling geometry. They do not establish an engineered alignment.
+
+We intersected each line with the development cohort. In seeded random project order, we drew one of the two gap lengths with equal probability and selected one random eligible center. We preferred centers with holes on both sides, followed by one side, then neither. Selection used geometry and membership in the strict cohort before inspecting bedrock availability. We skipped projects with conflicting centers. The minimum separation of 800\,m exceeded twice the maximum radial reach of a window and its support.
+
+\subtopic{What each method could observe}
+Let $s$ denote distance along the line from the chosen center and $L$ the assigned gap length. We withheld every property inside $|s|\leq L/2$ and an additional 25\,m on each side. The fixed context contained at most twelve holes per flank, closest to each end, satisfying
+\[
+       L/2 + 25 < |s| \leq L/2 + 275 \qquad \text{(metres)}.
+\]
+All methods used the same eligible sites. To count as two-sided, both flanks had to contain a measured geological bedrock depth. A query also needed an observed depth for scoring. We excluded all 679 line projects from training and removed training locations within 650\,m of each selected center.
+
+\subtopic{Coverage and realized spacing}
+Of 567 nonoverlapping windows, 113 projects supplied validation data and 454 supplied development test data. Among 1,397 test query sites, 1,040 had measured bedrock. Of these, 79 had no measured bedrock in the fixed context. The remaining 961 sites spanned 341 projects.
+
+The 100\,m group included 384 paired sites and the 200\,m group included 577. Of these, 287 and 391, respectively, had measured bedrock on both sides. The nominal gap describes the hidden interval. Its length understates the separation between the nearest usable supports across the gap.
+
+\input{geometry.tex}
+\note{\textbf{Table 2.} Distances are site-weighted medians in metres. Nearest is the horizontal distance to the closest measured bedrock support. The last two columns measure the span between the same two bounding supports along the line and in the plane.}
+
+\newpage
+\topic{Models and paired evaluation}
+\subtopic{Geostatistical controls}
+We tuned inverse distance weighting (IDW), isotropic ordinary kriging, anisotropic ordinary kriging, simple kriging and co-kriging by mean squared validation error on 222 queries. Simple kriging used the training mean. We selected the univariate kriging family before evaluating the test predictions. Its selected exponential correlation length was 350\,m, with a noise-to-signal ratio of 0.1. IDW used an exponent of one and up to sixteen observations.
+
+The co-kriging model used standardized bedrock depth and the five available averages of standard penetration test (SPT) N values down to 3, 5, 10, 15 and 20\,m. Define $R$ as the Gram matrix of centered training columns, each scaled to unit norm after replacing missing centered entries with zero. For a property $p$ at a support site $i$ and a property $q$ at site $j$, the covariance was
+\[
+ K_{ip,jq}=\big[(1-\lambda)I+\lambda R\big]_{pq}
+           \exp(-\|\mathbf x_i-\mathbf x_j\|_2/a)+
+           \nu\,\mathbf 1\{i=j,\,p=q\}.
+\]
+Only measured entries entered the solve. Validation selected the simple mean specification, $\lambda=1$, $a=350$\,m and $\nu=0.1$. The ordinary alternative constrained weights to sum to one for bedrock and zero for every secondary property.
+
+\subtopic{Neural controls}
+For 93,621 training sites across 7,812 projects, we defined local intervals around candidate queries along each training project's principal axis. Applying the same flank limits and requiring an observed target and bedrock support yielded 47,550 training examples. All standardization used the training pool.
+
+The context encoder processed neighboring values and observation masks. The spatial attention score added a learned function of the planar displacement and its length to a query--key score. The JEPA warm-up predicted a moving-average teacher's embedding of the hidden site. Supervised warm-up predicted measured properties directly. We crossed the two warm-ups with inclusion or omission of explicit distance features, using either all properties or bedrock alone.
+
+For each of five seeds, all eight models shared initial weights and batch draws. We used 800 warm-up updates, reset AdamW and ran 1,200 supervised updates with batches of 128. The learning rate was $5\times 10^{-4}$ and the hidden dimension was 128. We selected each checkpoint by validation bedrock loss. All predictions were bounded below by zero. Equal update counts and a shared batched implementation leave differences in the use of training labels.
+
+\subtopic{Uncertainty}
+For query $i$, seed $r$, observed depth $y_i$ and prediction $\hat y_{ir}$, we averaged losses over seeds before pooling sites. For $n$ paired sites,
+\[
+  \mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{i=1}^n\frac{1}{5}\sum_{r=1}^{5}(\hat y_{ir}-y_i)^2}.
+\]
+Relative MSE gain is $1-\mathrm{MSE}_{\rm SD\text{-}JEPA}/\mathrm{MSE}_{\rm comparator}$. We drew 2,000 paired project bootstrap samples and repeated the analysis with 10\,km cells. Percentile intervals condition on the fitted models and have no multiplicity adjustment.
+
+\newpage
+\topic{Sensitivity to support and project mix}
+\panel{gaps.png}
+\note{\textbf{Figure 2.} The 100\,m and 200\,m groups contain different projects. Differences between lengths therefore also reflect differences in the sampled sites and geology.}
+
+\subtopic{Two-sided interpolation}
+At 100\,m, the estimated reduction in squared error relative to IDW was 13.87\% (95\% interval 1.52\% to 26.09\%). At 200\,m it was $-3.51$\% ($-18.24$\% to 16.97\%). The shorter-gap result is exploratory. For both lengths pooled, the interval crossed zero under both project and spatial resampling. The five SD-JEPA seed RMSEs ranged from 5.286 to 5.561\,m.
+
+\subtopic{One-sided extrapolation}
+With bedrock visible on only one side, SD-JEPA's RMSE rose to 14.091\,m over 283 sites, compared with 9.520\,m for IDW. At 100\,m, the corresponding errors were 20.487 and 8.152\,m. One of the 49 projects contributed 89.0\% of SD-JEPA's squared error in this group. In a post hoc sensitivity analysis, omitting each project in turn yielded RMSEs from 7.012 to 21.141\,m. The reported scores retain every project. The concentration of error warrants a source audit before assigning a geological or data-quality explanation.
+
+\subtopic{Interpretation and data availability}
+The comparison concerns observed depths. Boreholes ending before a bedrock encounter may be censored. Earlier exploratory analyses used the same source. Independent validation is needed before interpreting these results as evidence for engineering decisions or deep hard-rock conditions.
+
+\note{Data from Choi, Heo, Ahn, Park, Jang and Kwak, \href{https://doi.org/10.5281/zenodo.19777659}{KoreaGeoTechDB v1.0}, \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. We filtered and projected the original records, constructed virtual gaps and generated aggregate results. Code, settings and run manifests accompany this draft.}
+\end{document}

@@ -1,0 +1,11 @@
+{
+  "parent": "cv-10555800bb0e4e",
+  "parent_manifest": "9021b4d4f71b3fc03c3d7bb3422096c354af22e7ba00a70da1fbc1ef005f405a",
+  "pilot": "pilot-20261217-045145-f7de00c1",
+  "split_seed": 420317, "gaps_m": [100,200], "buffer_m": 25, "half_width_m": 50,
+  "flank_m": 250, "center_spacing_m": 800, "train_exclusion_m": 650,
+  "validation_fraction": 0.2, "k": 24, "min_neighbors": 1,
+  "training_seeds": [11,29,47,71,97], "epochs_pretrain": 8, "epochs_supervised": 12,
+  "steps_per_epoch": 100, "batch": 128, "hidden": 128, "lr": 0.0005,
+  "bootstrap_reps": 2000, "bootstrap_block_m": 10000
+}
