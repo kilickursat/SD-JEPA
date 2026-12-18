@@ -94,9 +94,13 @@ def reported_spend():
 
 def budget(cfg, this_call):
     spent, last = reported_spend()
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=2)
+    # Calls not yet visible in billing: every call started after the last reported full hour
+    # (all calls since the cap was approved if billing shows nothing yet), counted at worst case.
+    cutoff = datetime.fromisoformat(CAP_START).replace(tzinfo=timezone.utc)
+    if last:
+        cutoff = max(cutoff, datetime.fromisoformat(last).replace(tzinfo=timezone.utc) + timedelta(hours=1))
     pending = sum(e.get('worst_case_usd', 0.0) for e in ledger()
-                  if e.get('event') == 'start' and datetime.fromisoformat(e['utc_start']) > cutoff)
+                  if e.get('event') == 'start' and datetime.fromisoformat(e['utc_start']) >= cutoff)
     total = spent + pending + this_call
     return dict(reported_usd=spent, reported_through=last, unreported_worst_usd=round(pending, 4),
                 this_call_worst_usd=this_call, projected_worst_usd=round(total, 4))
