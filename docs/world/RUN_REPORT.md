@@ -1,5 +1,7 @@
 # A probabilistic subsurface model for bedrock
 
+Run labels retain the original Git identifiers. Use the [commit lookup table](../public-revisions.tsv) to find the corresponding public revisions after removal of the manuscript contact address. Unlisted identifiers are unchanged.
+
 Run **world-81db6ecfa09341** used the existing sd-jepa-geodata-ai-data Volume in qwen35-9b/main. See [analysis design](PLAN.md), [KoreaGeoTechDB audit](../DATASET_CARD.md), [reference audit](../../paper/CITATION_AUDIT.md) and [paper build](../../paper/README.md).
 
 ## Findings

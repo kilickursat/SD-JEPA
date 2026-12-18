@@ -1,5 +1,7 @@
 # Reproduction record for the geographic study and residual extension
 
+Run labels retain the original Git identifiers. Use the [commit lookup table](../public-revisions.tsv) to find the corresponding public revisions after removal of the manuscript contact address. Unlisted identifiers are unchanged.
+
 ## Status
 
 The geographic reserve was scored once. The residual model was developed later using only the original development corridors. Any new independent test must use fresh data. See the [locked protocol](HOLDOUT.md), [geographic report](RUN_REPORT.md) and [extension report](../residual/RUN_REPORT.md).
