@@ -45,7 +45,13 @@ RESOURCES = {
     'test': dict(cpu=4, memory=32768, gpu='L4', timeout=3600),
     'report': dict(cpu=1, memory=8192, gpu=None, timeout=900),
     'inspect': dict(cpu=1, memory=2048, gpu=None, timeout=120),
+    'paper': dict(cpu=1, memory=2048, gpu=None, timeout=600),
 }
+
+# LaTeX toolchain for compiling the preprint (no Volume access, no data).
+tex_image = (modal.Image.debian_slim(python_version='3.11')
+             .apt_install('texlive-latex-base', 'texlive-latex-recommended', 'texlive-latex-extra',
+                          'texlive-fonts-recommended', 'texlive-pictures', 'lmodern'))
 
 
 def _opts(name, **extra):
@@ -277,3 +283,33 @@ def inspect(run_id, relpath):
     if p.suffix != '.json' or p.stat().st_size > 2_000_000:
         raise ValueError('only small JSON files')
     return json.loads(p.read_text())
+
+
+@app.function(image=tex_image, cpu=(1, 1), memory=(2048, 2048), timeout=RESOURCES['paper']['timeout'],
+              max_containers=1, retries=0, scaledown_window=5)
+def paper(files, main='main.tex'):
+    """Compile the preprint: files maps relative path -> base64 bytes. Returns the PDF and log tail."""
+    import base64
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for rel, b64 in files.items():
+            dest = (tmp / rel).resolve()
+            if tmp.resolve() not in dest.parents:
+                raise ValueError(f'bad path {rel}')
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(base64.b64decode(b64))
+        logs = []
+        for _ in range(3):
+            r = subprocess.run(['pdflatex', '-interaction=nonstopmode', '-halt-on-error', main], cwd=tmp,
+                               capture_output=True, text=True)
+            logs.append(r.stdout[-4000:])
+            if r.returncode != 0:
+                break
+        pdf = tmp / main.replace('.tex', '.pdf')
+        log = (tmp / main.replace('.tex', '.log')).read_text(errors='replace') if (tmp / main.replace('.tex', '.log')).exists() else ''
+        warnings = [l for l in log.splitlines() if 'Warning' in l or 'undefined' in l.lower()][:80]
+        return dict(ok=r.returncode == 0 and pdf.exists(),
+                    pdf=base64.b64encode(pdf.read_bytes()).decode() if pdf.exists() else None,
+                    tail=logs[-1][-3000:], warnings=warnings,
+                    pages=len(re.findall(rb'/Type\s*/Page[^s]', pdf.read_bytes())) if pdf.exists() else 0)

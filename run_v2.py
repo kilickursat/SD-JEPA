@@ -212,6 +212,13 @@ def main():
                 result = fn.remote(run_id, a.path)
             elif a.stage == 'test':
                 result = fn.remote(run_id, commit, cfg, up, a.restart_reason)
+            elif a.stage == 'paper':
+                import base64
+                src = ROOT / 'paper/v2'
+                files = {str(f.relative_to(src)): base64.b64encode(f.read_bytes()).decode()
+                         for f in sorted(src.rglob('*')) if f.is_file() and f.suffix in ('.tex', '.pdf', '.bib')
+                         and f.name != 'main.pdf'}
+                result = fn.remote(files)
             else:
                 result = fn.remote(run_id, commit, cfg, up)
     except Exception as exc:
@@ -220,7 +227,7 @@ def main():
     if result is None:
         append(dict(entry, event='error', utc_end=now(), error='no result returned (connection lost)'))
         raise SystemExit('no result returned; see the Modal dashboard and the ledger')
-    done = dict(entry, event='done', utc_end=now(), result=result)
+    done = dict(entry, event='done', utc_end=now())
     if a.stage == 'inspect':
         out = ROOT / 'docs/v2/inspect' / a.path.replace('/', '__')
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -237,6 +244,13 @@ def main():
         for k, v in payload['figures'].items():
             (dest / 'figures' / k).write_bytes(base64.b64decode(v))
         result['written_to'] = 'paper/v2'
+    if a.stage == 'paper':
+        import base64
+        pdf = result.pop('pdf')
+        if pdf:
+            (ROOT / 'paper/v2/main.pdf').write_bytes(base64.b64decode(pdf))
+        result['written_to'] = 'paper/v2/main.pdf' if pdf else None
+    done['result'] = result
     if isinstance(result, dict) and 'digest' in result:
         done['digest'] = result['digest']
     append(done)
