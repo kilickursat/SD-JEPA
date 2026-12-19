@@ -6,7 +6,7 @@
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
-\usepackage[section]{placeins}
+\usepackage{placeins}
 \hypersetup{pdfauthor={Kursat Kilic},pdftitle={Predicting the log between boreholes}}
 
 \title{Predicting the log between boreholes:\\[2pt]
@@ -162,8 +162,7 @@ distribution or point prediction for depth to rock; and a prediction of $\log(1+
 Queries are chosen without looking at outcomes. For each evaluation project we fit the principal axis
 of its collars and take up to eight boreholes at evenly spaced ranks along it. A query is
 \emph{bracketed} (interpolation, the primary setting) if visible holes of its own project lie on both
-sides along the axis within 300\,m, and \emph{one-sided} otherwise. Each query is predicted leave-one-out
-. In a \emph{spacing stress test} every query is predicted again after removing all visible holes
+sides along the axis within 300\,m, and \emph{one-sided} otherwise. Each query is predicted leave-one-out. In a \emph{spacing stress test} every query is predicted again after removing all visible holes
 within $r=50$, 100 and 200\,m ($r=0$ is the primary setting); the context is then the first 16 of the
 64 candidates beyond $r$, so in dense areas it can be smaller, and the realised distance to the nearest
 remaining context hole is recorded. At $r=0$ the median nearest-context distance is 30--36\,m in the
@@ -340,6 +339,7 @@ configuration, tests, stage ledger and the scripts that produced every table and
 SD-JEPA repository; each table states the sealed stage it was generated from.
 
 \bibliographystyle{unsrt}
+\FloatBarrier
 \begin{thebibliography}{99}
 \bibitem{journel} A.~G. Journel. Nonparametric estimation of spatial distributions. \emph{Mathematical
   Geology}, 15(3):445--468, 1983. doi:10.1007/BF01031292.
@@ -393,6 +393,12 @@ SD-JEPA repository; each table states the sealed stage it was generated from.
 \section{Additional tables}\label{app:tables}
 Development results were produced before the freeze; the test tables are exploratory except for the
 Brier score of SD-JEPA, the supervised control and layer correlation on bracketed queries at $r=0$.
+
+% appendix tables follow one another in the text order
+\makeatletter
+\renewenvironment{table}[1][]{\@float{table}[!htbp]}{\end@float}
+\renewenvironment{table*}[1][]{\@float{table}[!htbp]}{\end@float}
+\makeatother
 
 \input{dev_val}
 \input{dev_devtest}

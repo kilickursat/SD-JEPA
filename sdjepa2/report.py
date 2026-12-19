@@ -171,7 +171,7 @@ def skill_figure(conf, exploratory, comparator):
     bx.set_ylabel(f'Skill over {LABEL[comparator]}')
     bx.set_title('Skill over the comparator by spacing')
     bx.grid(alpha=0.3)
-    bx.legend(frameon=False, fontsize=6.5, loc='lower right')
+    bx.legend(frameon=False, fontsize=6.5, loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=2)
     fig.tight_layout()
     out = _png(fig)
     plt.close(fig)
@@ -313,7 +313,7 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
         ax.set_ylim(zmax, -2.6)
         ax.set_xticks([])
         ax.set_ylabel('Depth below collar (m)')
-        ax.set_title(f'Nearest context hole {c["nn"][i]:.0f} m', fontsize=8, pad=4)
+        ax.set_title(f'Nearest context hole {c["nn"][i]:.0f} m', fontsize=8, pad=16)
         meta.append(dict(row=int(i), nn=float(c['nn'][i]), left_m=float(c['dist'][i, left[i]]),
                          right_m=float(c['dist'][i, right[i]])))
     fig.legend(handles=[Patch(color=CLASS_COLORS[k], label=CLASS_NAMES[k]) for k in range(len(CLASS_NAMES))],
