@@ -125,7 +125,8 @@ def test_end_to_end_synthetic(tmp_path):
     assert r['confirmatory']['H1']['seed_sensitivity']['seeds_b'] == 1
     from sdjepa2.report import stage_report
     rep = stage_report(root, cfg, root / 'reports' / 'x')
-    assert {'dev_val.tex', 'test.tex'} <= set(rep['tex']) and 'skill_test.pdf' in rep['figures']
+    assert {'dev_val.tex', 'test.tex', 'test_exploratory.tex'} <= set(rep['tex'])
+    assert {'skill_test.pdf', 'bias.pdf', 'spacing_test.pdf'} <= set(rep['figures'])
 
 
 def test_training_batches_identical_across_variants():

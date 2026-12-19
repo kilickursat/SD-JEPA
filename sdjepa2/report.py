@@ -85,52 +85,233 @@ def _png(fig):
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def spacing_figure(res, prefix, title):
+STYLE = {'prior': ('#999999', '-', 'o'), 'nearest': ('#8c6d31', '-', 'o'), 'idw': ('#e6550d', '-', 'o'),
+         'ik': ('#3182bd', '-', 'o'), 'gc': ('#31a354', '-', 'o'), 'sup_nodist': ('#756bb1', '--', 's'),
+         'jepa_nodist': ('#d62728', '--', '^'), 'sup_dist': ('#756bb1', ':', 's'), 'jepa_dist': ('#d62728', '-', '^')}
+
+
+def _mpl():
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
-    colors = {'prior': '#999999', 'nearest': '#8c6d31', 'idw': '#e6550d', 'ik': '#3182bd', 'gc': '#31a354',
-              'sup_dist': '#756bb1', 'jepa_dist': '#d62728', 'sup_nodist': '#bcbddc', 'jepa_nodist': '#fc9272'}
+    plt.rcParams.update({'font.size': 8, 'axes.titlesize': 9, 'axes.labelsize': 8, 'legend.fontsize': 7,
+                         'pdf.fonttype': 42})
+    return plt
+
+
+def spacing_figure(res, prefix, title):
+    plt = _mpl()
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), sharey=True)
     for ax, sub in zip(axes, ('bracketed', 'one_sided')):
         for m in ORDER:
             ys = [res.get(f'{prefix}_r{int(r)}', {}).get(m, {}).get(sub, {}).get('brier') for r in THIN_RADII]
             if all(y is None for y in ys):
                 continue
-            ax.plot(THIN_RADII, [np.nan if y is None else y for y in ys], marker='o', ms=3, lw=1.5,
-                    color=colors[m], ls='--' if 'nodist' in m else '-', label=LABEL[m])
-        ax.set_xlabel('Thinning radius r (m): visible holes closer than r removed')
-        ax.set_title(f'{title}: {sub.replace("_", "-")} queries', fontsize=9)
+            col, ls, mk = STYLE[m]
+            ax.plot(THIN_RADII, [np.nan if y is None else y for y in ys], marker=mk, ms=3.5, lw=1.4,
+                    color=col, ls=ls, label=LABEL[m], mfc='white' if 'sup' in m else col)
+        ax.set_xlabel('Thinning radius $r$ (m)')
+        ax.set_xticks(THIN_RADII)
+        ax.set_title(f'{title}: {sub.replace("_", "-")} queries')
         ax.grid(alpha=0.3)
     axes[0].set_ylabel('Project-mean Brier score (lower is better)')
-    axes[1].legend(fontsize=7, frameon=False, loc='lower right')
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc='lower center', ncol=5, frameon=False, bbox_to_anchor=(0.5, -0.12))
     fig.tight_layout()
     out = _png(fig)
     plt.close(fig)
     return out
 
 
-def skill_figure(conf, exploratory):
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-    items = [('H1', conf['H1']), ('H2', conf['H2'])]
-    for k, v in sorted(exploratory.items()):
-        if k.startswith('test_r0|') and k.endswith('|bracketed'):
-            items.append((k.split('|')[1].replace('_vs_', ' vs ').replace('_', ' '), v))
-    fig, ax = plt.subplots(figsize=(6, 0.45 * len(items) + 0.8))
-    for i, (name, v) in enumerate(items):
-        ax.errorbar(v['skill'], i, xerr=[[v['skill'] - v['lo']], [v['hi'] - v['skill']]], fmt='o',
-                    color='#d62728' if name in ('H1', 'H2') else '#555555', capsize=3)
-    ax.axvline(0, color='k', lw=0.8)
-    ax.set_yticks(range(len(items)), [n for n, _ in items], fontsize=8)
+def skill_figure(conf, exploratory, comparator):
+    """Left: confirmatory and exploratory skills at r = 0. Right: skill over the comparator by radius."""
+    plt = _mpl()
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.2, 3.1), gridspec_kw=dict(width_ratios=[1.25, 1]))
+    rows = [('H1: SD-JEPA vs ' + LABEL[comparator], conf['H1'], None, '#d62728'),
+            ('H2: SD-JEPA vs supervised control', conf['H2'], None, '#d62728')]
+    pairs = [('sup_dist', comparator), ('jepa_dist', 'jepa_nodist'), ('sup_dist', 'sup_nodist')]
+    for a, b in pairs:
+        rows.append((f'{LABEL[a]} vs {LABEL[b]}', exploratory.get(f'test_r0|{a}_vs_{b}|bracketed'),
+                     exploratory.get(f'test_r0|{a}_vs_{b}|one_sided'), '#444444'))
+    for i, (name, v, v1, col) in enumerate(rows):
+        if v:
+            ax.errorbar(v['skill'], i - 0.12, xerr=[[v['skill'] - v['lo']], [v['hi'] - v['skill']]], fmt='o',
+                        color=col, ms=4, capsize=2.5, lw=1.2)
+            ss = v.get('seed_sensitivity')
+            if ss:
+                ax.plot([ss['lo'], ss['hi']], [i + 0.05, i + 0.05], color=col, lw=0.8, alpha=0.6)
+        if v1:
+            ax.errorbar(v1['skill'], i + 0.18, xerr=[[v1['skill'] - v1['lo']], [v1['hi'] - v1['skill']]],
+                        fmt='s', mfc='white', color=col, ms=3.5, capsize=2.5, lw=1.0)
+    ax.axvline(0, color='k', lw=0.7)
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.invert_yaxis()
-    ax.set_xlabel('Brier skill (1 − Brier_A / Brier_B); bars: bootstrap interval')
+    ax.set_xlabel('Brier skill $1-B_A/B_B$ (test, $r=0$)')
     ax.grid(axis='x', alpha=0.3)
+    ax.set_title('Paired project bootstrap')
+    for a, col, mk in (('jepa_dist', '#d62728', '^'), ('sup_dist', '#756bb1', 's')):
+        for sub, ls, fill in (('bracketed', '-', None), ('one_sided', '--', 'white')):
+            pts = [(r, exploratory.get(f'test_r{int(r)}|{a}_vs_{comparator}|{sub}')) for r in THIN_RADII]
+            pts = [(r, e) for r, e in pts if e]
+            if not pts:
+                continue
+            x = np.array([r for r, _ in pts]) + (4 if a == 'sup_dist' else -4)
+            y = np.array([e['skill'] for _, e in pts])
+            err = np.array([[e['skill'] - e['lo'] for _, e in pts], [e['hi'] - e['skill'] for _, e in pts]])
+            bx.errorbar(x, y, yerr=err, color=col, ls=ls, marker=mk, ms=3.5, mfc=fill or col, capsize=2, lw=1.1,
+                        label=f'{LABEL[a]}, {sub.replace("_", "-")}')
+    bx.axhline(0, color='k', lw=0.7)
+    bx.set_xticks(THIN_RADII)
+    bx.set_xlabel('Thinning radius $r$ (m)')
+    bx.set_ylabel(f'Skill over {LABEL[comparator]}')
+    bx.set_title('Skill over the comparator by spacing')
+    bx.grid(alpha=0.3)
+    bx.legend(frameon=False, fontsize=6.5, loc='lower right')
     fig.tight_layout()
     out = _png(fig)
     plt.close(fig)
     return out
+
+
+CLASS_COLORS = ['#9e9e9e', '#f6e8a6', '#cdb86a', '#e9a35f', '#a0522d', '#a6cee3', '#4a90c8', '#123f73', '#e7a9c9']
+CLASS_NAMES = ['Fill', 'Alluvial soil', 'Colluvial soil', 'Weathered soil', 'Weathered rock', 'Soft rock',
+               'Medium rock', 'Hard rock', 'Other']
+
+
+def bias_figure(root):
+    """Learned attention prior of SD-JEPA and of the supervised control (seed 0), from the checkpoints."""
+    import torch
+    from .common import NBIN as NB, DZ as dz
+    from .train import load_model
+    plt = _mpl()
+    sel = json.loads((Path(root) / 'develop' / 'selection.json').read_text())
+    r = np.geomspace(1, 1000, 50)
+    th = np.linspace(0, 2 * np.pi, 8, endpoint=False)
+    dxy = np.stack([np.outer(r, np.cos(th)), np.outer(r, np.sin(th))], -1).reshape(1, -1, 2)
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    head_cols = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a']
+    out_stats = {}
+    for v, ls in (('jepa_dist', '-'), ('sup_dist', '--')):
+        runs = sel['neural'].get(v, {}).get('runs')
+        if not runs:
+            continue
+        model, _ = load_model(str(Path(runs[0]) / 'best.pt'), torch.device('cpu'))
+        with torch.no_grad():
+            B = model.bias(torch.tensor(dxy, dtype=torch.float32)).numpy()[0]      # [H, NB, N*NB]
+        H = B.shape[0]
+        B = B.reshape(H, NB, len(r), len(th), NB).mean(3)                         # [H, q, R, k]
+        q = NB // 2
+        same = B[:, q, :, q]                                                      # [H, R]
+        rel = same - same[:, :1]
+        i50 = int(np.argmin(np.abs(r - 50)))
+        prof = B[:, q, i50, :] - B[:, q, i50, q:q + 1]                              # [H, k]
+        dzs = (np.arange(NB) - q) * dz
+        for h in range(H):
+            ax.plot(r, rel[h], color=head_cols[h % 4], ls=ls, lw=1.2,
+                    label=f'head {h + 1}' if v == 'jepa_dist' else None)
+            bx.plot(dzs, prof[h], color=head_cols[h % 4], ls=ls, lw=1.2)
+        out_stats[v] = dict(rel_bias_at_m={str(int(x)): rel[:, int(np.argmin(np.abs(r - x)))].round(3).tolist()
+                                            for x in (10, 50, 100, 200, 500, 1000)})
+    ax.set_xscale('log')
+    ax.axhline(0, color='k', lw=0.6)
+    ax.set_xlabel('Horizontal distance of the context hole (m)')
+    ax.set_ylabel('Attention bias relative to 1 m')
+    ax.set_title('Same depth: bias against horizontal distance')
+    ax.grid(alpha=0.3)
+    ax.plot([], [], color='k', ls='-', label='SD-JEPA')
+    ax.plot([], [], color='k', ls='--', label='Supervised control')
+    ax.legend(frameon=False, fontsize=6.5, ncol=2)
+    bx.axhline(0, color='k', lw=0.6)
+    bx.axvline(0, color='k', lw=0.6)
+    bx.set_xlabel('Depth of context cell minus depth of query cell (m)')
+    bx.set_ylabel('Bias relative to same depth')
+    bx.set_title('Hole 50 m away: bias against depth offset (query at 20 m)')
+    bx.grid(alpha=0.3)
+    fig.tight_layout()
+    out = _png(fig)
+    plt.close(fig)
+    return out, out_stats
+
+
+def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
+    """Four development-test queries chosen by a fixed rule (bracketed, two flanks, >= 40 observed bins
+    (20 m) in the query and both flanks; nearest-context distance closest to each target): flanking logs, the
+    hidden log and the calibrated profiles of the layer-correlation comparator and SD-JEPA."""
+    from . import metrics as Mx
+    from .common import CENTRES, DZ as dz, K_CONTEXT
+    from .stages import context_np, ensemble_raw, hole_arrays, load_predictions
+    plt = _mpl()
+    from matplotlib.patches import Patch
+    root = Path(root)
+    sel = json.loads((root / 'develop' / 'selection.json').read_text())
+    cal = json.loads((root / 'develop' / 'calibration.json').read_text())
+    comp = sel['comparator']
+    atlas = load_npz(root / 'prepare' / 'atlas.npz')
+    aux = hole_arrays(atlas)
+    qd = load_npz(root / 'prepare' / 'queries_devtest.npz')
+    c = context_np(atlas, aux, qd, 0.0)
+    conv, _ = load_predictions(root / cfg.get('baseline_stage', 'baselines') / 'preds_devtest_r0.npz')
+    zs = [load_npz(Path(run) / 'preds' / 'devtest_r0.npz') for run in sel['neural']['jepa_dist']['runs']]
+    p_nn = Mx.temper(ensemble_raw(zs)['prob'], cal['jepa_dist']['temperature'])
+    p_cv = Mx.temper(conv[comp]['prob'].astype(np.float32), cal[comp]['temperature'])
+    truth = atlas['cls'][qd['q']]
+    K = c['ctx'].shape[1]
+    idx = np.arange(K)[None, :]
+    valid = c['ctx'] >= 0
+    left = np.where(valid & (c['side'] < 0), idx, K).min(1)
+    right = np.where(valid & (c['side'] > 0), idx, K).min(1)
+    nobs = lambda rows: (atlas['cls'][rows] >= 0).sum(-1)
+    lh = c['ctx'][np.arange(len(left)), np.minimum(left, K - 1)]
+    rh = c['ctx'][np.arange(len(right)), np.minimum(right, K - 1)]
+    for thr in (40, 10, 1):                       # 20 m of log where available (synthetic tests: fewer)
+        ok = qd['bracketed'] & (left < K) & (right < K) & ((truth >= 0).sum(1) >= thr) & \
+            (nobs(np.maximum(lh, 0)) >= thr) & (nobs(np.maximum(rh, 0)) >= thr) & np.isfinite(c['nn'])
+        if ok.any():
+            break
+    cand = np.flatnonzero(ok)
+    if not len(cand):
+        return None, []
+    chosen = []
+    for t in targets:
+        rest = [i for i in cand if i not in chosen]
+        if rest:
+            chosen.append(min(rest, key=lambda i: (abs(c['nn'][i] - t), i)))
+    fig, axes = plt.subplots(1, len(chosen), figsize=(7.2, 3.9), sharey=True)
+    axes = np.atleast_1d(axes)
+    meta = []
+    for ax, i in zip(axes, chosen):
+        cols = [('L', atlas['cls'][lh[i]], c['dist'][i, left[i]]), ('Query', truth[i], None),
+                ('R', atlas['cls'][rh[i]], c['dist'][i, right[i]])]
+        deepest = max(int(np.flatnonzero(col >= 0).max()) if (col >= 0).any() else 0 for _, col, _ in cols)
+        zmax = min((deepest + 3) * dz, 40.0)
+        x = 0.0
+        for name, col, d in cols:
+            for b in range(len(col)):
+                if col[b] >= 0:
+                    ax.add_patch(plt.Rectangle((x, b * dz), 0.8, dz, color=CLASS_COLORS[col[b]], lw=0))
+            ax.text(x + 0.4, -0.6, name if d is None else f'{name}\n{d:.0f} m', ha='center', va='bottom', fontsize=6)
+            x += 1.0
+        for name, prob in ((LABEL[comp].replace(' (GC)', ''), p_cv[i]), ('SD-JEPA', p_nn[i])):
+            cum = np.zeros(len(prob))
+            for k in range(prob.shape[1]):
+                ax.barh(CENTRES, prob[:, k] * 0.8, left=x + cum * 0.8, height=dz, color=CLASS_COLORS[k], lw=0)
+                cum += prob[:, k]
+            bs = float(Mx.brier(prob[None], truth[i][None])[0])
+            ax.text(x + 0.4, -0.6, f'{name.split()[0]}\nB={bs:.2f}', ha='center', va='bottom', fontsize=6)
+            x += 1.0
+        ax.set_xlim(-0.1, x)
+        ax.set_ylim(zmax, -2.2)
+        ax.set_xticks([])
+        ax.set_title(f'nearest context {c["nn"][i]:.0f} m', fontsize=7, pad=14)
+        meta.append(dict(row=int(i), nn=float(c['nn'][i]), left_m=float(c['dist'][i, left[i]]),
+                         right_m=float(c['dist'][i, right[i]])))
+    axes[0].set_ylabel('Depth below collar (m)')
+    fig.legend(handles=[Patch(color=CLASS_COLORS[k], label=CLASS_NAMES[k]) for k in range(len(CLASS_NAMES))],
+               loc='lower center', ncol=5, frameon=False, fontsize=6.5, bbox_to_anchor=(0.5, -0.08))
+    fig.tight_layout()
+    out = _png(fig)
+    plt.close(fig)
+    return out, meta
 
 
 # ----------------------------------------------------------------------------- secondary tables
@@ -218,11 +399,12 @@ def seed_rows(res, keys):
 
 def exploratory_rows(expl):
     rows = []
-    for k in sorted(expl):
+    order = lambda k: (int(k.split('|')[0].replace('test_r', '')), k.split('|')[1], k.split('|')[2])
+    for k in sorted(expl, key=order):
         key, pair, sub = k.split('|')
         a, b = pair.split('_vs_')
         e = expl[k]
-        rows.append([key.replace('test_', ''), LABEL.get(a, a), LABEL.get(b, b), sub.replace('_', '-'),
+        rows.append([key.replace('test_r', '') + ' m', LABEL.get(a, a), LABEL.get(b, b), sub.replace('_', '-'),
                      f"{e['skill']:+.4f}", f"[{e['lo']:+.4f}, {e['hi']:+.4f}]",
                      f"{e['better_projects']}/{e['worse_projects']}", str(e['projects'])])
     return ['Radius', 'A', 'B', 'Support', 'Skill of A', '95% CI', 'Projects A better/worse', 'Projects'], rows
@@ -271,6 +453,13 @@ def stage_report(root, cfg, out):
     h, r = seed_rows(dev['results'], ['val_r0', 'devtest_r0'])
     md += ['### Seeds (bracketed Brier, r = 0)', _md_tabular(h, r), '']
     files['spacing_val.pdf'] = spacing_figure(dev['results'], 'val', 'Validation')
+    files['bias.pdf'], bias_stats = bias_figure(root)
+    ex, example_meta = example_figure(root, cfg)
+    if ex is not None:
+        files['examples_devtest.pdf'] = ex
+    md += ['### Learned attention bias (relative to a hole 1 m away, same depth; per head)',
+           '```json', json.dumps(bias_stats, indent=1), '```',
+           '### Example queries (development test, fixed rule)', '```json', json.dumps(example_meta), '```', '']
     files['spacing_devtest.pdf'] = spacing_figure(dev['results'], 'devtest', 'Development test')
     test_path = root / 'test' / 'results.json'
     if test_path.exists():
@@ -309,7 +498,7 @@ def stage_report(root, cfg, out):
         ss = {h_: conf[h_].get('seed_sensitivity') for h_ in ('H1', 'H2')}
         md += ['Seed sensitivity: ' + json.dumps(ss), '']
         files['spacing_test.pdf'] = spacing_figure(t['results'], 'test', 'Test')
-        files['skill_test.pdf'] = skill_figure(conf, t['exploratory'])
+        files['skill_test.pdf'] = skill_figure(conf, t['exploratory'], t['comparator'])
         save_json(out / 'test_summary.json', dict(confirmatory=conf, comparator=t['comparator'],
                                                   test_pool=t.get('test_pool')))
     text = '\n'.join(md)

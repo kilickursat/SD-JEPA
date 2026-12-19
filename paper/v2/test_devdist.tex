@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Test: project-mean Brier of bracketed queries by distance to the nearest development site ($r=0$).}
+\label{tab:test_devdist}
+\begin{tabular}{lrrrr}
+\toprule
+Method & $\le$50 m & 50--200 m & 200--1000 m & >1000 m \\
+\midrule
+Depth prior & 0.758 & 0.763 & 0.748 & 0.777 \\
+Nearest neighbour & 0.589 & 0.531 & 0.527 & 0.544 \\
+IDW indicators & 0.484 & 0.458 & 0.460 & 0.463 \\
+Indicator kriging & 0.478 & 0.450 & 0.454 & 0.458 \\
+Layer correlation (GC) & 0.478 & 0.443 & 0.444 & 0.457 \\
+Supervised, no distance & 0.494 & 0.504 & 0.538 & 0.465 \\
+SD-JEPA, no distance & 0.493 & 0.503 & 0.537 & 0.456 \\
+Supervised control & 0.451 & 0.403 & 0.405 & 0.424 \\
+SD-JEPA & 0.449 & 0.408 & 0.407 & 0.427 \\
+Queries (projects) & 702 (279) & 1320 (466) & 937 (334) & 261 (117) \\
+\bottomrule
+\end{tabular}
+\end{table}

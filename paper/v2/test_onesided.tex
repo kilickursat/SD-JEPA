@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Fresh test pool, one-sided queries (exploratory).}
+\label{tab:test1}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Method & Brier$\downarrow$ & Log$\downarrow$ & Acc$\uparrow$ & F1$_9\uparrow$ & F1$_{\mathrm{grp}}\uparrow$ & ECE$\downarrow$ & Contact F1$\uparrow$ & Rock MAE$\downarrow$ & Cover$_{90}$ & SPT RMSE$\downarrow$ \\
+\midrule
+Depth prior & 0.755 & 1.645 & 0.360 & 0.199 & 0.353 & 0.022 & 0.451 & 7.59 & 0.87 & 0.765 \\
+Nearest neighbour & 0.557 & 1.230 & 0.632 & 0.575 & 0.674 & 0.053 & \textbf{0.552} & 3.80 & 0.90 & 0.724 \\
+IDW indicators & 0.501 & 1.066 & 0.639 & 0.588 & 0.698 & \textbf{0.011} & 0.534 & \textbf{3.53} & 0.88 & \textbf{0.646} \\
+Indicator kriging & 0.501 & 1.067 & 0.638 & 0.582 & 0.685 & 0.025 & 0.531 & 3.53 & 0.90 & \textbf{0.646} \\
+Layer correlation (GC) & 0.494 & 1.045 & 0.644 & 0.592 & 0.705 & 0.025 & 0.537 & 3.71 & 0.90 & \textbf{0.646} \\
+\midrule
+Supervised, no distance & 0.536 & 1.069 & 0.591 & 0.531 & 0.651 & 0.011 & 0.464 & 5.37 & 0.90 & 0.864 \\
+SD-JEPA, no distance & 0.535 & 1.071 & 0.593 & 0.544 & 0.671 & 0.012 & 0.461 & 5.42 & 0.89 & 0.859 \\
+Supervised control & \textbf{0.462} & \textbf{0.919} & 0.656 & \textbf{0.615} & \textbf{0.729} & 0.012 & 0.536 & 4.49 & 0.88 & 0.820 \\
+SD-JEPA & 0.462 & 0.921 & \textbf{0.657} & 0.611 & 0.722 & 0.014 & 0.534 & 4.48 & 0.88 & 0.812 \\
+\bottomrule
+\end{tabular}
+\end{table*}
