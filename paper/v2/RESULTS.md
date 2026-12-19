@@ -352,7 +352,7 @@ Queries per radius: 3220, 3220, 3220, 3220
 | Supervised, no distance | 0.5162 | 0.5149 | 0.5158 | 0.5140 |
 
 ### Test: exploratory paired comparisons (95% unadjusted)
-| Radius | A | B | Support | Skill of A | 95% CI | Projects A better/worse | Projects |
+| Radius | A | B | Support | Skill of A | 95% CI | A better / worse | Projects |
 |---|---|---|---|---|---|---|---|
 | 0 m | SD-JEPA | Layer correlation (GC) | bracketed | +0.0763 | [+0.0663, +0.0862] | 686/191 | 877 |
 | 0 m | SD-JEPA | Layer correlation (GC) | one-sided | +0.0644 | [+0.0556, +0.0729] | 716/244 | 960 |
