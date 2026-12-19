@@ -214,3 +214,12 @@ Recorded on 18 December 2026, before any v2 stage read data:
    the grid (prior mixing ε = 0.2 for nearest neighbour, IDW and indicator kriging; GC mixing
    α = 0.9). The grid was extended to ε ≤ 0.7, α ∈ {…, 0.95, 1.0} (α = 1 is pure IDW) and IDW
    power 0.5; the re-tuned stage `baselines-grid2` is the one used downstream. Both are kept.
+7. Pre-freeze code review (19 December 2026, after training and before the `develop` stage was
+   run, so no development result had been inspected): (a) the seed-sensitivity bootstrap of §6
+   resamples the seeds of both neural models in H2 (SD-JEPA and the supervised control); in H1 the
+   conventional comparator has no seeds; (b) depth-to-rock interval width is measured on the
+   interval clipped to [0, 40] m, the range of the capped target (coverage is unchanged);
+   (c) the test stage re-verifies the sealed manifests of every stage recorded in the freeze.
+   Clarification of §3: each query stores its 64 nearest admissible candidates; the context at
+   thinning radius r is the first 16 of those farther than r, so in dense areas a large r can
+   leave fewer than 16 holes. The rule is identical for every method and for training.

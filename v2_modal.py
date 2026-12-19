@@ -251,6 +251,7 @@ def test(run_id, commit, cfg, upstream, restart_reason=None):
     frozen = json.loads((root / 'freeze' / 'frozen.json').read_text())
     if frozen['code_commit'] != commit:
         raise RuntimeError('code revision differs from the frozen revision')
+    _check(root, frozen['upstream'])          # every sealed stage the freeze relied on is unchanged
     attempt, final, t0 = _begin(root, 'test')
     save_json(attempt / 'started.json', dict(utc=_now(), previous=[p.name for p in previous],
                                              restart_reason=restart_reason))

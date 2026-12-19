@@ -482,12 +482,14 @@ def score_test(atlas, qd, preds_by_r, seeds_by_r, frozen, cfg):
         perq[f'{key}__meta_nn'] = meta['nn'].astype(np.float32)
     bs = cfg['bootstrap']
     mk = qd['bracketed']
-    seeds_jepa = np.stack([perq[f'test_r0__jepa_dist#s{s}'] for s in range(len(seeds_by_r[0.0]['jepa_dist']))])
+    seeds_of = lambda v: np.stack([perq[f'test_r0__{v}#s{s}'] for s in range(len(seeds_by_r[0.0][v]))])
+    seeds_jepa, seeds_sup = seeds_of('jepa_dist'), seeds_of('sup_dist')
     h = dict(
         H1=EV.hypothesis(perq['test_r0__jepa_dist'], perq[f'test_r0__{comparator}'], qd['project'], mk,
                          level=bs['level'], reps=bs['reps'], seed=bs['seed'], a_seeds=seeds_jepa),
         H2=EV.hypothesis(perq['test_r0__jepa_dist'], perq['test_r0__sup_dist'], qd['project'], mk,
-                         level=bs['level'], reps=bs['reps'], seed=bs['seed'], a_seeds=seeds_jepa))
+                         level=bs['level'], reps=bs['reps'], seed=bs['seed'], a_seeds=seeds_jepa,
+                         b_seeds=seeds_sup))
     exploratory = {}
     for r in preds_by_r:
         key = f'test_r{int(r)}'

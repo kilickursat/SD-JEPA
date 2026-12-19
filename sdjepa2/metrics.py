@@ -201,7 +201,7 @@ def interval_metrics(pred, truth, observed, half):
     if half is None or not m.any():
         return dict(coverage=None, width=None, n=int(m.sum()))
     lo = np.maximum(pred[m] - half, 0.0)
-    hi = pred[m] + half
+    hi = np.minimum(pred[m] + half, DMAX)          # the target is capped at 40 m
     return dict(coverage=float(((truth[m] >= lo) & (truth[m] <= hi)).mean()),
                 width=float((hi - lo).mean()), n=int(m.sum()))
 
