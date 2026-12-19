@@ -7,6 +7,7 @@ in the repository without downloading Volume files.
 import base64
 import io
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -328,7 +329,13 @@ def _b(res, key, m, sub, field='brier'):
     return r.get(field) if r.get('n_queries') else None
 
 
+def _tex_escape(x):
+    return re.sub(r'(?<!\\)%', r'\\%', str(x))
+
+
 def _tex_tabular(caption, label, head, rows, align=None):
+    head = [_tex_escape(h) for h in head]
+    rows = [[_tex_escape(c) for c in r] for r in rows]
     align = align or 'l' + 'r' * (len(head) - 1)
     out = ['\\begin{table}[t]', '\\centering', '\\small', f'\\caption{{{caption}}}', f'\\label{{{label}}}',
            f'\\begin{{tabular}}{{{align}}}', '\\toprule', ' & '.join(head) + ' \\\\', '\\midrule']

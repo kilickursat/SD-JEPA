@@ -193,6 +193,7 @@ mixing weight were tuned on the validation split (Section~\ref{sec:protocol}).
 
 \begin{figure}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\small, node distance=4mm and 6mm,
   box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=#1},
   box/.default=white, arr/.style={-{Latex[length=2mm]}, thick}]
@@ -211,7 +212,7 @@ mixing weight were tuned on the validation split (Section~\ref{sec:protocol}).
 \draw[arr] (ctx) -- (enc); \draw[arr] (enc) -- (tok); \draw[arr] (tok) -- (pred);
 \draw[arr] (bias) -- (pred); \draw[arr] (q) -- (bias.west) ; \draw[arr] (q.south) |- (pred.west);
 \draw[arr] (pred) -- (z); \draw[arr] (z) -- (heads); \draw[arr] (z) -- (jepa);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{SD-JEPA. Every depth cell of the unobserved column attends to every depth cell of every
 context borehole; the attention logits carry a low-rank bias of horizontal offset and depth
 offset. The JEPA target is the latent encoding of the hidden log by an exponential-moving-average copy
