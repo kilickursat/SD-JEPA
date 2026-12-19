@@ -93,8 +93,9 @@ def test_end_to_end_synthetic(tmp_path):
     t_logs, t_spt = make_world(root, n_dev=70, per=8)
     rep = S.stage_prepare(root / 'cohort', cfg, root / 'prepare')
     assert rep['queries']['val'] > 0 and rep['queries']['cal'] > 0
-    S.stage_baselines(root / 'prepare', cfg, root / 'baselines')
-    assert (root / 'baselines' / 'preds_devtest_r200.npz').exists()
+    bdir = root / cfg.get('baseline_stage', 'baselines')      # same folder the freeze and test read
+    S.stage_baselines(root / 'prepare', cfg, bdir)
+    assert (bdir / 'preds_devtest_r200.npz').exists()
     dev = torch.device('cpu')
     for v in cfg['variants']:
         for s in cfg['seeds']:
@@ -108,7 +109,7 @@ def test_end_to_end_synthetic(tmp_path):
     again = TR.train_run(str(root / 'prepare'), str(out), cfg['train'], cfg['variants']['jepa_dist'],
                          cfg['lrs'][0], 0, dev, log=lambda *_: None)
     assert again['best_step'] == summ['best_step'] or again['best_val_loss'] > 0
-    summary = S.stage_develop(root / 'prepare', root / 'baselines', root / 'train', cfg, root / 'develop')
+    summary = S.stage_develop(root / 'prepare', bdir, root / 'train', cfg, root / 'develop')
     assert summary['comparator'] in S.CONVENTIONAL
     res = json.loads((root / 'develop' / 'results.json').read_text())
     assert 'jepa_dist' in res['results']['val_r0'] and 'gc' in res['results']['devtest_r100']
@@ -120,6 +121,11 @@ def test_end_to_end_synthetic(tmp_path):
     r = json.loads((root / 'test' / 'results.json').read_text())
     assert np.isfinite(r['confirmatory']['H1']['skill'])
     assert 'test_r200' in r['results'] and 'jepa_nodist' in r['results']['test_r0']
+    assert r['confirmatory']['H2']['seed_sensitivity']['seeds_b'] == len(cfg['seeds'])
+    assert r['confirmatory']['H1']['seed_sensitivity']['seeds_b'] == 1
+    from sdjepa2.report import stage_report
+    rep = stage_report(root, cfg, root / 'reports' / 'x')
+    assert {'dev_val.tex', 'test.tex'} <= set(rep['tex']) and 'skill_test.pdf' in rep['figures']
 
 
 def test_training_batches_identical_across_variants():
