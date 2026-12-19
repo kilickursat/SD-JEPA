@@ -201,8 +201,8 @@ mixing weight were tuned on the validation split (Section~\ref{sec:protocol}).
 \node[box=blue!8, right=of enc] (tok) {$K\times 80$ depth tokens\\ + null token};
 \node[box=orange!15, below=8mm of enc] (bias) {Spatial bias $b_h(\Delta\mathbf{x}_j, \Delta z)$\\
   $=\sum_{r} g_{hr}(\Delta\mathbf{x}_j)\,v_{hr}(\Delta z)$};
-\node[box=green!12, below=8mm of tok] (pred) {Predictor $g_\phi$: 3 $\times$\\ [cross-attn (+bias) $\to$\\
-  self-attn along depth $\to$ FFN]};
+\node[box=green!12, below=8mm of tok] (pred) {Predictor $g_\phi$, 3 layers of\\ cross-attention (+ bias),\\
+  self-attention along depth, FFN};
 \node[box=white, left=of bias] (q) {Query column:\\ depth embeddings only};
 \node[box=green!6, below=8mm of pred] (z) {80 predicted tokens $z_d$};
 \node[box=yellow!20, left=12mm of z] (heads) {Heads: class (CE), rock hazard\\ (censored), SPT Gaussian (censored)};
