@@ -133,6 +133,123 @@ def skill_figure(conf, exploratory):
     return out
 
 
+# ----------------------------------------------------------------------------- secondary tables
+SPACING = ['0-25', '25-50', '50-100', '100-200', '>200']
+DEVDIST = [('0', '50'), ('50', '200'), ('200', '1000'), ('1000', 'inf')]
+
+
+def _b(res, key, m, sub, field='brier'):
+    r = res.get(key, {}).get(m, {}).get(sub) or {}
+    return r.get(field) if r.get('n_queries') else None
+
+
+def _tex_tabular(caption, label, head, rows, align=None):
+    align = align or 'l' + 'r' * (len(head) - 1)
+    out = ['\\begin{table}[t]', '\\centering', '\\small', f'\\caption{{{caption}}}', f'\\label{{{label}}}',
+           f'\\begin{{tabular}}{{{align}}}', '\\toprule', ' & '.join(head) + ' \\\\', '\\midrule']
+    out += [' & '.join(r) + ' \\\\' for r in rows]
+    out += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
+    return '\n'.join(out)
+
+
+def _md_tabular(head, rows):
+    return '\n'.join(['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)] +
+                     ['| ' + ' | '.join(r) + ' |' for r in rows])
+
+
+def ablation_rows(res, prefix):
+    rows = []
+    for obj, (dist, nodist) in (('JEPA + supervised', ('jepa_dist', 'jepa_nodist')),
+                                ('Supervised only', ('sup_dist', 'sup_nodist'))):
+        row = [obj]
+        for sub in ('bracketed', 'one_sided'):
+            row += [_f(_b(res, f'{prefix}_r0', dist, sub)), _f(_b(res, f'{prefix}_r0', nodist, sub))]
+        rows.append(row)
+    return ['Objective', 'Brk: distance', 'Brk: no distance', '1-s: distance', '1-s: no distance'], rows
+
+
+def radius_rows(res, prefix, sub='bracketed'):
+    head = ['Method'] + [f'r={int(r)} m' for r in THIN_RADII]
+    rows = []
+    for m in ORDER:
+        vals = [_b(res, f'{prefix}_r{int(r)}', m, sub) for r in THIN_RADII]
+        if all(v is None for v in vals):
+            continue
+        rows.append([LABEL[m]] + [_f(v) for v in vals])
+    n = [res.get(f'{prefix}_r{int(r)}', {}).get('prior', {}).get(sub, {}).get('n_queries') for r in THIN_RADII]
+    return head, rows, n
+
+
+def spacing_rows(res, key):
+    """Brier by realised nearest-context distance (all supports pooled)."""
+    present = [b for b in SPACING if any(_b(res, key, m, 'spacing_' + b) is not None for m in ORDER)]
+    head = ['Method'] + [f'{b} m' for b in present]
+    rows = [[LABEL[m]] + [_f(_b(res, key, m, 'spacing_' + b)) for b in present]
+            for m in ORDER if any(_b(res, key, m, 'spacing_' + b) is not None for b in present)]
+    counts = ['Queries (projects)'] + [
+        f"{res[key]['prior']['spacing_' + b]['n_queries']} ({res[key]['prior']['spacing_' + b]['n_projects']})"
+        for b in present]
+    return head, rows + [counts]
+
+
+def devdist_rows(res, key):
+    subs = [f'devdist_{lo}_{hi}' for lo, hi in DEVDIST]
+    labels = ['$\\le$50 m' if lo == '0' else (f'>{lo} m' if hi == 'inf' else f'{lo}--{hi} m') for lo, hi in DEVDIST]
+    head = ['Method'] + labels
+    rows = [[LABEL[m]] + [_f(_b(res, key, m, s)) for s in subs] for m in ORDER
+            if any(_b(res, key, m, s) is not None for s in subs)]
+    rows.append(['Queries (projects)'] + [
+        f"{res[key]['prior'][s]['n_queries']} ({res[key]['prior'][s].get('n_projects', 0)})" for s in subs])
+    return head, rows
+
+
+def seed_rows(res, keys):
+    name = lambda k: {'val_r0': 'Val', 'devtest_r0': 'Dev-test', 'test_r0': 'Test'}.get(k, k)
+    head = ['Variant'] + [f'{name(k)} seed {s}' for k in keys for s in range(3)] + \
+        [f'{name(k)} ensemble' for k in keys]
+    rows = []
+    for v in ('jepa_dist', 'sup_dist', 'jepa_nodist', 'sup_nodist'):
+        row = [LABEL[v]]
+        row += [_f(_b(res, k, f'{v}#s{s}', 'bracketed'), 4) for k in keys for s in range(3)]
+        row += [_f(_b(res, k, v, 'bracketed'), 4) for k in keys]
+        rows.append(row)
+    return head, rows
+
+
+def exploratory_rows(expl):
+    rows = []
+    for k in sorted(expl):
+        key, pair, sub = k.split('|')
+        a, b = pair.split('_vs_')
+        e = expl[k]
+        rows.append([key.replace('test_', ''), LABEL.get(a, a), LABEL.get(b, b), sub.replace('_', '-'),
+                     f"{e['skill']:+.4f}", f"[{e['lo']:+.4f}, {e['hi']:+.4f}]",
+                     f"{e['better_projects']}/{e['worse_projects']}", str(e['projects'])])
+    return ['Radius', 'A', 'B', 'Support', 'Skill of A', '95% CI', 'Projects A better/worse', 'Projects'], rows
+
+
+def secondary(res, prefix, tag, title):
+    """Markdown and LaTeX for the secondary tables of one evaluation set."""
+    md, tex = [], {}
+    h, r = ablation_rows(res, prefix)
+    md += [f'### {title}: 2x2 ablation (Brier, r = 0)', _md_tabular(h, r), '']
+    tex[f'{tag}_ablation.tex'] = _tex_tabular(
+        f'{title}: distance conditioning $\\times$ objective (project-mean Brier, $r=0$; Brk bracketed, 1-s one-sided).',
+        f'tab:{tag}_abl', h, r)
+    h, r, n = radius_rows(res, prefix)
+    md += [f'### {title}: Brier by thinning radius (bracketed)', _md_tabular(h, r),
+           'Queries per radius: ' + ', '.join(str(x) for x in n), '']
+    tex[f'{tag}_radius.tex'] = _tex_tabular(
+        f'{title}: project-mean Brier of bracketed queries after removing visible holes within $r$.',
+        f'tab:{tag}_radius', h, r)
+    h, r = spacing_rows(res, f'{prefix}_r0')
+    md += [f'### {title}: Brier by realised nearest-context distance (r = 0, all queries)', _md_tabular(h, r), '']
+    tex[f'{tag}_spacing.tex'] = _tex_tabular(
+        f'{title}: project-mean Brier by distance from the query to its nearest context hole ($r=0$, all queries).',
+        f'tab:{tag}_spacing', h, r)
+    return md, tex
+
+
 def stage_report(root, cfg, out):
     root, out = Path(root), Path(out)
     dev = json.loads((root / 'develop' / 'results.json').read_text())
@@ -147,6 +264,12 @@ def stage_report(root, cfg, out):
            'dev_devtest.tex': latex_table(main_rows(dev['results'], 'devtest_r0'),
                                           'Development-test split (exploratory), bracketed queries, no thinning.',
                                           'tab:devtest')}
+    for prefix, tag, title in (('val', 'val', 'Validation'), ('devtest', 'devtest', 'Development test')):
+        m2, t2 = secondary(dev['results'], prefix, tag, title)
+        md += m2
+        tex.update(t2)
+    h, r = seed_rows(dev['results'], ['val_r0', 'devtest_r0'])
+    md += ['### Seeds (bracketed Brier, r = 0)', _md_tabular(h, r), '']
     files['spacing_val.pdf'] = spacing_figure(dev['results'], 'val', 'Validation')
     files['spacing_devtest.pdf'] = spacing_figure(dev['results'], 'devtest', 'Development test')
     test_path = root / 'test' / 'results.json'
@@ -165,6 +288,26 @@ def stage_report(root, cfg, out):
                                       'tab:test')
         tex['test_onesided.tex'] = latex_table(main_rows(t['results'], 'test_r0', 'one_sided'),
                                                'Fresh test pool, one-sided queries (exploratory).', 'tab:test1')
+        m2, t2 = secondary(t['results'], 'test', 'test', 'Test')
+        md += m2
+        tex.update(t2)
+        h, r = devdist_rows(t['results'], 'test_r0')
+        md += ['### Test: Brier by distance from the query to the nearest development site (bracketed, r = 0)',
+               _md_tabular(h, r), '']
+        tex['test_devdist.tex'] = _tex_tabular(
+            'Test: project-mean Brier of bracketed queries by distance to the nearest development site ($r=0$).',
+            'tab:test_devdist', h, r)
+        h, r = seed_rows(t['results'], ['test_r0'])
+        md += ['### Test seeds (bracketed Brier, r = 0)', _md_tabular(h, r), '']
+        tex['test_seeds.tex'] = _tex_tabular('Test: bracketed Brier of each seed and of the three-seed ensemble ($r=0$).',
+                                             'tab:test_seeds', h, r)
+        h, r = exploratory_rows(t['exploratory'])
+        md += ['### Test: exploratory paired comparisons (95% unadjusted)', _md_tabular(h, r), '']
+        tex['test_exploratory.tex'] = _tex_tabular(
+            'Test: exploratory paired project-bootstrap comparisons (Brier skill of A over B, 95\\% unadjusted).',
+            'tab:test_expl', h, r, 'llllrrrr')
+        ss = {h_: conf[h_].get('seed_sensitivity') for h_ in ('H1', 'H2')}
+        md += ['Seed sensitivity: ' + json.dumps(ss), '']
         files['spacing_test.pdf'] = spacing_figure(t['results'], 'test', 'Test')
         files['skill_test.pdf'] = skill_figure(conf, t['exploratory'])
         save_json(out / 'test_summary.json', dict(confirmatory=conf, comparator=t['comparator'],
