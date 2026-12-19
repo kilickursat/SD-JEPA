@@ -67,7 +67,8 @@ def latex_table(rows, caption, label):
     def cell(r, k, nd=3):
         s = _f(r[k], nd)
         return f'\\textbf{{{s}}}' if r[k] is not None and best.get(k) is not None and abs(r[k] - best[k]) < 1e-12 else s
-    lines = ['\\begin{table*}[t]', '\\centering', '\\small', f'\\caption{{{caption}}}', f'\\label{{{label}}}',
+    lines = ['\\begin{table*}[t]', '\\centering', '\\small', f'\\caption{{{caption} Bold: best value per column.}}',
+             f'\\label{{{label}}}',
              '\\resizebox{\\textwidth}{!}{%', '\\begin{tabular}{lrrrrrrrrrrr}', '\\toprule',
              'Method & Brier$\\downarrow$ & Log$\\downarrow$ & Acc$\\uparrow$ & F1$_9\\uparrow$ & '
              'F1$_{\\mathrm{grp}}\\uparrow$ & ECE$\\downarrow$ & Contact F1$\\uparrow$ & Rock MAE$\\downarrow$ & '
@@ -280,8 +281,12 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
         rest = [i for i in cand if i not in chosen]
         if rest:
             chosen.append(min(rest, key=lambda i: (abs(c['nn'][i] - t), i)))
-    fig, axes = plt.subplots(1, len(chosen), figsize=(7.2, 3.9), sharey=True)
-    axes = np.atleast_1d(axes)
+    ncol = 2 if len(chosen) > 1 else 1
+    nrow = int(np.ceil(len(chosen) / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(7.2, 3.6 * nrow), squeeze=False)
+    for ax in axes.flat[len(chosen):]:
+        ax.axis('off')
+    axes = axes.flatten()
     meta = []
     for ax, i in zip(axes, chosen):
         cols = [('L', atlas['cls'][lh[i]], c['dist'][i, left[i]]), ('Query', truth[i], None),
@@ -293,7 +298,7 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
             for b in range(len(col)):
                 if col[b] >= 0:
                     ax.add_patch(plt.Rectangle((x, b * dz), 0.8, dz, color=CLASS_COLORS[col[b]], lw=0))
-            ax.text(x + 0.4, -0.6, name if d is None else f'{name}\n{d:.0f} m', ha='center', va='bottom', fontsize=6)
+            ax.text(x + 0.4, -0.6, name if d is None else f'{name}\n{d:.0f} m', ha='center', va='bottom', fontsize=7)
             x += 1.0
         short = {'gc': 'GC', 'ik': 'IK', 'idw': 'IDW', 'nearest': 'NN', 'prior': 'Prior'}.get(comp, comp)
         for name, prob in ((short, p_cv[i]), ('JEPA', p_nn[i])):
@@ -302,17 +307,17 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
                 ax.barh(CENTRES, prob[:, k] * 0.8, left=x + cum * 0.8, height=dz, color=CLASS_COLORS[k], lw=0)
                 cum += prob[:, k]
             bs = float(Mx.brier(prob[None], truth[i][None])[0])
-            ax.text(x + 0.4, -0.6, f'{name}\nB={bs:.2f}', ha='center', va='bottom', fontsize=6)
+            ax.text(x + 0.4, -0.6, f'{name}\nB={bs:.2f}', ha='center', va='bottom', fontsize=7)
             x += 1.0
         ax.set_xlim(-0.1, x)
-        ax.set_ylim(zmax, -2.2)
+        ax.set_ylim(zmax, -2.6)
         ax.set_xticks([])
-        ax.set_title(f'nearest context {c["nn"][i]:.0f} m', fontsize=7, pad=14)
+        ax.set_ylabel('Depth below collar (m)')
+        ax.set_title(f'Nearest context hole {c["nn"][i]:.0f} m', fontsize=8, pad=4)
         meta.append(dict(row=int(i), nn=float(c['nn'][i]), left_m=float(c['dist'][i, left[i]]),
                          right_m=float(c['dist'][i, right[i]])))
-    axes[0].set_ylabel('Depth below collar (m)')
     fig.legend(handles=[Patch(color=CLASS_COLORS[k], label=CLASS_NAMES[k]) for k in range(len(CLASS_NAMES))],
-               loc='lower center', ncol=5, frameon=False, fontsize=6.5, bbox_to_anchor=(0.5, -0.08))
+               loc='lower center', ncol=5, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.04))
     fig.tight_layout()
     out = _png(fig)
     plt.close(fig)
@@ -333,14 +338,15 @@ def _tex_escape(x):
     return re.sub(r'(?<!\\)%', r'\\%', str(x))
 
 
-def _tex_tabular(caption, label, head, rows, align=None):
+def _tex_tabular(caption, label, head, rows, align=None, resize=False):
     head = [_tex_escape(h) for h in head]
     rows = [[_tex_escape(c) for c in r] for r in rows]
     align = align or 'l' + 'r' * (len(head) - 1)
-    out = ['\\begin{table}[t]', '\\centering', '\\small', f'\\caption{{{caption}}}', f'\\label{{{label}}}',
-           f'\\begin{{tabular}}{{{align}}}', '\\toprule', ' & '.join(head) + ' \\\\', '\\midrule']
+    out = ['\\begin{table}[t]', '\\centering', '\\small', f'\\caption{{{caption}}}', f'\\label{{{label}}}']
+    out += ['\\resizebox{\\textwidth}{!}{%'] if resize else []
+    out += [f'\\begin{{tabular}}{{{align}}}', '\\toprule', ' & '.join(head) + ' \\\\', '\\midrule']
     out += [' & '.join(r) + ' \\\\' for r in rows]
-    out += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
+    out += ['\\bottomrule', '\\end{tabular}' + ('}' if resize else ''), '\\end{table}']
     return '\n'.join(out)
 
 
@@ -418,7 +424,7 @@ def exploratory_rows(expl):
         rows.append([key.replace('test_r', '') + ' m', LABEL.get(a, a), LABEL.get(b, b), sub.replace('_', '-'),
                      f"{e['skill']:+.4f}", f"[{e['lo']:+.4f}, {e['hi']:+.4f}]",
                      f"{e['better_projects']}/{e['worse_projects']}", str(e['projects'])])
-    return ['Radius', 'A', 'B', 'Support', 'Skill of A', '95% CI', 'Projects A better/worse', 'Projects'], rows
+    return ['Radius', 'A', 'B', 'Support', 'Skill of A', '95% CI', 'A better / worse', 'Projects'], rows
 
 
 def secondary(res, prefix, tag, title):
@@ -505,7 +511,7 @@ def stage_report(root, cfg, out):
         md += ['### Test: exploratory paired comparisons (95% unadjusted)', _md_tabular(h, r), '']
         tex['test_exploratory.tex'] = _tex_tabular(
             'Test: exploratory paired project-bootstrap comparisons (Brier skill of A over B, 95\\% unadjusted).',
-            'tab:test_expl', h, r, 'llllrrrr')
+            'tab:test_expl', h, r, 'llllrrrr', resize=True)
         ss = {h_: conf[h_].get('seed_sensitivity') for h_ in ('H1', 'H2')}
         md += ['Seed sensitivity: ' + json.dumps(ss), '']
         files['spacing_test.pdf'] = spacing_figure(t['results'], 'test', 'Test')

@@ -6,6 +6,7 @@
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
+\usepackage[section]{placeins}
 \hypersetup{pdfauthor={Kursat Kilic},pdftitle={Predicting the log between boreholes}}
 
 \title{Predicting the log between boreholes:\\[2pt]
@@ -37,8 +38,8 @@ National borehole databases now make such tests possible. KoreaGeoTechDB \cite{c
 With hundreds of thousands of logs, a model can learn how stratigraphy varies with horizontal
 distance and depth from data rather than from a single assumed covariance. Self-supervised
 joint-embedding predictive architectures (JEPA) learn to predict the latent representation of hidden
-content from visible context \cite{assran,vjepa}, and related objectives with exponential-moving-
-average targets learn useful representations without labels \cite{byol}. A borehole hidden among its
+content from visible context \cite{assran,vjepa}, and related objectives with exponential-moving-average
+ targets learn useful representations without labels \cite{byol}. A borehole hidden among its
 neighbours is a natural instance of this prediction problem.
 
 This paper asks one question and answers it with a pre-registered experiment: \emph{given the
@@ -161,8 +162,8 @@ distribution or point prediction for depth to rock; and a prediction of $\log(1+
 Queries are chosen without looking at outcomes. For each evaluation project we fit the principal axis
 of its collars and take up to eight boreholes at evenly spaced ranks along it. A query is
 \emph{bracketed} (interpolation, the primary setting) if visible holes of its own project lie on both
-sides along the axis within 300\,m, and \emph{one-sided} otherwise. Each query is predicted leave-one-
-out. In a \emph{spacing stress test} every query is predicted again after removing all visible holes
+sides along the axis within 300\,m, and \emph{one-sided} otherwise. Each query is predicted leave-one-out
+. In a \emph{spacing stress test} every query is predicted again after removing all visible holes
 within $r=50$, 100 and 200\,m ($r=0$ is the primary setting); the context is then the first 16 of the
 64 candidates beyond $r$, so in dense areas it can be smaller, and the realised distance to the nearest
 remaining context hole is recorded. At $r=0$ the median nearest-context distance is 30--36\,m in the
@@ -193,26 +194,23 @@ mixing weight were tuned on the validation split (Section~\ref{sec:protocol}).
 
 \begin{figure}[t]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\small, node distance=4mm and 6mm,
-  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=#1},
-  box/.default=white, arr/.style={-{Latex[length=2mm]}, thick}]
-\node[box=blue!8] (ctx) {Context boreholes $j=1..K$\\ class, SPT, flags per 0.5\,m cell};
-\node[box=blue!15, right=of ctx] (enc) {Column encoder $f_\theta$\\ (2 transformer layers)};
-\node[box=blue!8, right=of enc] (tok) {$K\times 80$ depth tokens\\ + null token};
-\node[box=orange!15, below=8mm of enc] (bias) {Spatial bias $b_h(\Delta\mathbf{x}_j, \Delta z)$\\
-  $=\sum_{r} g_{hr}(\Delta\mathbf{x}_j)\,v_{hr}(\Delta z)$};
-\node[box=green!12, below=8mm of tok] (pred) {Predictor $g_\phi$, 3 layers of\\ cross-attention (+ bias),\\
-  self-attention along depth, FFN};
-\node[box=white, left=of bias] (q) {Query column:\\ depth embeddings only};
-\node[box=green!6, below=8mm of pred] (z) {80 predicted tokens $z_d$};
-\node[box=yellow!20, left=12mm of z] (heads) {Heads: class (CE), rock hazard\\ (censored), SPT Gaussian (censored)};
-\node[box=red!10, right=6mm of z] (jepa) {JEPA: $\| h(z_d) - \mathrm{LN}(\bar f(\text{query log}))_d \|^2$\\
-  $\bar f$ = EMA of $f_\theta$ (stop-gradient)};
-\draw[arr] (ctx) -- (enc); \draw[arr] (enc) -- (tok); \draw[arr] (tok) -- (pred);
-\draw[arr] (bias) -- (pred); \draw[arr] (q) -- (bias.west) ; \draw[arr] (q.south) |- (pred.west);
-\draw[arr] (pred) -- (z); \draw[arr] (z) -- (heads); \draw[arr] (z) -- (jepa);
-\end{tikzpicture}}
+\begin{tikzpicture}[font=\small,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=10mm, text width=#1},
+  box/.default=3.3cm, arr/.style={-{Latex[length=2mm]}, thick}]
+\node[box, fill=blue!8] (ctx) at (0,0) {Context boreholes $j=1..K$:\\ class, SPT, flags per 0.5\,m cell};
+\node[box, fill=blue!15] (enc) at (4.6,0) {Column encoder $f_\theta$\\ (2 transformer layers)};
+\node[box, fill=blue!8] (tok) at (9.2,0) {$80K$ depth tokens\\ + null token};
+\node[box, fill=white] (q) at (0,-2.4) {Query column:\\ depth embeddings only};
+\node[box=3.7cm, fill=green!12] (pred) at (4.6,-2.4) {Predictor $g_\phi$: 3 layers of cross-attention (+ bias), self-attention along depth, FFN};
+\node[box=3.7cm, fill=orange!15] (bias) at (9.2,-2.4) {Spatial bias per head\\ $\sum_r g_{hr}(\Delta\mathbf{x}_j)\,v_{hr}(\Delta z)$};
+\node[box, fill=green!6] (z) at (4.6,-4.8) {80 predicted tokens $z_d$};
+\node[box=3.7cm, fill=yellow!20] (heads) at (0,-4.8) {Heads: class (CE), rock hazard and SPT (censored)};
+\node[box=3.9cm, fill=red!10] (jepa) at (9.2,-4.8) {JEPA: $\|h(z_d)-\mathrm{LN}(\bar f(u_0))_d\|^2$\\ $\bar f$: EMA of $f_\theta$, hidden log $u_0$};
+\draw[arr] (ctx) -- (enc); \draw[arr] (enc) -- (tok);
+\draw[arr] (tok.south) -- ++(0,-0.5) -| ([xshift=6mm]pred.north);
+\draw[arr] (bias) -- (pred); \draw[arr] (q) -- (pred); \draw[arr] (pred) -- (z);
+\draw[arr] (z) -- (heads); \draw[arr] (z) -- (jepa);
+\end{tikzpicture}
 \caption{SD-JEPA. Every depth cell of the unobserved column attends to every depth cell of every
 context borehole; the attention logits carry a low-rank bias of horizontal offset and depth
 offset. The JEPA target is the latent encoding of the hidden log by an exponential-moving-average copy
@@ -341,19 +339,6 @@ KoreaGeoTechDB v1.0 is available under CC BY 4.0 (DOI 10.5281/zenodo.19777659). 
 configuration, tests, stage ledger and the scripts that produced every table and figure are in the
 SD-JEPA repository; each table states the sealed stage it was generated from.
 
-\appendix
-\section{Additional tables}\label{app:tables}
-Development results were produced before the freeze; the test tables are exploratory except for the
-Brier score of SD-JEPA, the supervised control and layer correlation on bracketed queries at $r=0$.
-
-\input{dev_val}
-\input{dev_devtest}
-\input{test_onesided}
-\input{test_radius}
-\input{test_devdist}
-\input{test_seeds}
-{\scriptsize\input{test_exploratory}}
-
 \bibliographystyle{unsrt}
 \begin{thebibliography}{99}
 \bibitem{journel} A.~G. Journel. Nonparametric estimation of spatial distributions. \emph{Mathematical
@@ -402,4 +387,19 @@ Brier score of SD-JEPA, the supervised control and layer correlation on brackete
 \bibitem{vaswani} A.~Vaswani et~al. Attention is all you need. In \emph{NeurIPS}, 2017.
   arXiv:1706.03762.
 \end{thebibliography}
+
+\clearpage
+\appendix
+\section{Additional tables}\label{app:tables}
+Development results were produced before the freeze; the test tables are exploratory except for the
+Brier score of SD-JEPA, the supervised control and layer correlation on bracketed queries at $r=0$.
+
+\input{dev_val}
+\input{dev_devtest}
+\input{test_onesided}
+\input{test_radius}
+\input{test_devdist}
+\input{test_seeds}
+\input{test_exploratory}
+
 \end{document}
