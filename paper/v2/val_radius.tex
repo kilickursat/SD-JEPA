@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Validation: project-mean Brier of bracketed queries after removing visible holes within $r$.}
+\label{tab:val_radius}
+\begin{tabular}{lrrrr}
+\toprule
+Method & r=0 m & r=50 m & r=100 m & r=200 m \\
+\midrule
+Depth prior & 0.774 & 0.774 & 0.774 & 0.774 \\
+Nearest neighbour & 0.575 & 0.648 & 0.697 & 0.741 \\
+IDW indicators & 0.486 & 0.570 & 0.630 & 0.688 \\
+Indicator kriging & 0.481 & 0.563 & 0.625 & 0.683 \\
+Layer correlation (GC) & 0.478 & 0.564 & 0.625 & 0.686 \\
+Supervised, no distance & 0.529 & 0.572 & 0.616 & 0.662 \\
+SD-JEPA, no distance & 0.528 & 0.572 & 0.617 & 0.664 \\
+Supervised control & 0.447 & 0.530 & 0.591 & 0.640 \\
+SD-JEPA & 0.450 & 0.533 & 0.592 & 0.640 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Development test: project-mean Brier of bracketed queries after removing visible holes within $r$.}
+\label{tab:devtest_radius}
+\begin{tabular}{lrrrr}
+\toprule
+Method & r=0 m & r=50 m & r=100 m & r=200 m \\
+\midrule
+Depth prior & 0.789 & 0.789 & 0.789 & 0.789 \\
+Nearest neighbour & 0.575 & 0.666 & 0.721 & 0.764 \\
+IDW indicators & 0.494 & 0.594 & 0.655 & 0.712 \\
+Indicator kriging & 0.492 & 0.593 & 0.653 & 0.709 \\
+Layer correlation (GC) & 0.486 & 0.588 & 0.652 & 0.711 \\
+Supervised, no distance & 0.547 & 0.602 & 0.643 & 0.690 \\
+SD-JEPA, no distance & 0.546 & 0.601 & 0.645 & 0.691 \\
+Supervised control & 0.453 & 0.556 & 0.613 & 0.662 \\
+SD-JEPA & 0.456 & 0.558 & 0.616 & 0.665 \\
+\bottomrule
+\end{tabular}
+\end{table}

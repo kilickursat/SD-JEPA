@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Development test: project-mean Brier by distance from the query to its nearest context hole ($r=0$, all queries).}
+\label{tab:devtest_spacing}
+\begin{tabular}{lrrrrr}
+\toprule
+Method & 0-25 m & 25-50 m & 50-100 m & 100-200 m & >200 m \\
+\midrule
+Depth prior & 0.790 & 0.784 & 0.797 & 0.791 & 0.811 \\
+Nearest neighbour & 0.580 & 0.593 & 0.651 & 0.644 & 0.715 \\
+IDW indicators & 0.498 & 0.523 & 0.576 & 0.575 & 0.672 \\
+Indicator kriging & 0.492 & 0.520 & 0.567 & 0.572 & 0.651 \\
+Layer correlation (GC) & 0.493 & 0.516 & 0.572 & 0.571 & 0.675 \\
+Supervised, no distance & 0.542 & 0.554 & 0.607 & 0.596 & 0.671 \\
+SD-JEPA, no distance & 0.542 & 0.555 & 0.607 & 0.598 & 0.668 \\
+Supervised control & 0.462 & 0.482 & 0.548 & 0.556 & 0.635 \\
+SD-JEPA & 0.470 & 0.484 & 0.551 & 0.561 & 0.638 \\
+Queries (projects) & 725 (229) & 831 (246) & 378 (149) & 190 (93) & 145 (74) \\
+\bottomrule
+\end{tabular}
+\end{table}
