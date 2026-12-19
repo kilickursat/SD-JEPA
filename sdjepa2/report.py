@@ -247,6 +247,7 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
     from .stages import context_np, ensemble_raw, hole_arrays, load_predictions
     plt = _mpl()
     from matplotlib.patches import Patch
+    from matplotlib.transforms import blended_transform_factory
     root = Path(root)
     sel = json.loads((root / 'develop' / 'selection.json').read_text())
     cal = json.loads((root / 'develop' / 'calibration.json').read_text())
@@ -293,12 +294,14 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
                 ('R', atlas['cls'][rh[i]], c['dist'][i, right[i]])]
         deepest = max(int(np.flatnonzero(col >= 0).max()) if (col >= 0).any() else 0 for _, col, _ in cols)
         zmax = min((deepest + 3) * dz, 40.0)
+        top = blended_transform_factory(ax.transData, ax.transAxes)   # labels above the frame
         x = 0.0
         for name, col, d in cols:
             for b in range(len(col)):
                 if col[b] >= 0:
                     ax.add_patch(plt.Rectangle((x, b * dz), 0.8, dz, color=CLASS_COLORS[col[b]], lw=0))
-            ax.text(x + 0.4, -0.6, name if d is None else f'{name}\n{d:.0f} m', ha='center', va='bottom', fontsize=7)
+            ax.text(x + 0.4, 1.01, name if d is None else f'{name}\n{d:.0f} m', ha='center', va='bottom', fontsize=7,
+                    transform=top)
             x += 1.0
         short = {'gc': 'GC', 'ik': 'IK', 'idw': 'IDW', 'nearest': 'NN', 'prior': 'Prior'}.get(comp, comp)
         for name, prob in ((short, p_cv[i]), ('JEPA', p_nn[i])):
@@ -307,13 +310,13 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
                 ax.barh(CENTRES, prob[:, k] * 0.8, left=x + cum * 0.8, height=dz, color=CLASS_COLORS[k], lw=0)
                 cum += prob[:, k]
             bs = float(Mx.brier(prob[None], truth[i][None])[0])
-            ax.text(x + 0.4, -0.6, f'{name}\nB={bs:.2f}', ha='center', va='bottom', fontsize=7)
+            ax.text(x + 0.4, 1.01, f'{name}\nB={bs:.2f}', ha='center', va='bottom', fontsize=7, transform=top)
             x += 1.0
         ax.set_xlim(-0.1, x)
-        ax.set_ylim(zmax, -2.6)
+        ax.set_ylim(zmax, -0.5)
         ax.set_xticks([])
         ax.set_ylabel('Depth below collar (m)')
-        ax.set_title(f'Nearest context hole {c["nn"][i]:.0f} m', fontsize=8, pad=16)
+        ax.set_title(f'Nearest context hole {c["nn"][i]:.0f} m', fontsize=8, pad=22)
         meta.append(dict(row=int(i), nn=float(c['nn'][i]), left_m=float(c['dist'][i, left[i]]),
                          right_m=float(c['dist'][i, right[i]])))
     fig.legend(handles=[Patch(color=CLASS_COLORS[k], label=CLASS_NAMES[k]) for k in range(len(CLASS_NAMES))],
