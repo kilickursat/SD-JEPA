@@ -35,7 +35,8 @@ def main_rows(res, key, sub='bracketed'):
         rows.append(dict(method=m, brier=r['brier'], log=r['log'], acc=r['acc'], f1=r['macro_f1'],
                          f1g=r['macro_f1_groups'], ece=r['ece'], contact=r['contact_f1'],
                          rock_mae=rock.get('mae'), cover=iv.get('coverage'), width=iv.get('width'),
-                         spt=r.get('spt_rmse'), n=r['n_queries'], p=r['n_projects']))
+                         spt=r.get('spt_rmse'), n=r['n_queries'], p=r['n_projects'], rock_n=rock.get('n'),
+                         spt_n=r.get('spt_n')))
     return rows
 
 
@@ -51,7 +52,8 @@ def markdown_table(rows):
                                       _f(r['rock_mae'], 2), _f(r['cover'], 2), _f(r['width'], 1),
                                       _f(r['spt'])]) + ' |')
     if rows:
-        out.append(f"\n{rows[0]['n']} queries in {rows[0]['p']} projects.")
+        out.append(f"\n{rows[0]['n']} queries in {rows[0]['p']} projects; depth to rock scored on "
+                   f"{rows[0]['rock_n']} queries with a known capped value; SPT on {rows[0]['spt_n']} exact tests.")
     return '\n'.join(out)
 
 
@@ -65,17 +67,18 @@ def latex_table(rows, caption, label):
         s = _f(r[k], nd)
         return f'\\textbf{{{s}}}' if r[k] is not None and best.get(k) is not None and abs(r[k] - best[k]) < 1e-12 else s
     lines = ['\\begin{table*}[t]', '\\centering', '\\small', f'\\caption{{{caption}}}', f'\\label{{{label}}}',
-             '\\begin{tabular}{lrrrrrrrrrr}', '\\toprule',
+             '\\resizebox{\\textwidth}{!}{%', '\\begin{tabular}{lrrrrrrrrrrr}', '\\toprule',
              'Method & Brier$\\downarrow$ & Log$\\downarrow$ & Acc$\\uparrow$ & F1$_9\\uparrow$ & '
              'F1$_{\\mathrm{grp}}\\uparrow$ & ECE$\\downarrow$ & Contact F1$\\uparrow$ & Rock MAE$\\downarrow$ & '
-             'Cover$_{90}$ & SPT RMSE$\\downarrow$ \\\\', '\\midrule']
+             'Cover$_{90}$ & Width$_{90}$ (m) & SPT RMSE$\\downarrow$ \\\\', '\\midrule']
     for r in rows:
         lines.append(' & '.join([LABEL[r['method']], cell(r, 'brier'), cell(r, 'log'), cell(r, 'acc'),
                                  cell(r, 'f1'), cell(r, 'f1g'), cell(r, 'ece'), cell(r, 'contact'),
-                                 cell(r, 'rock_mae', 2), _f(r['cover'], 2), cell(r, 'spt')]) + ' \\\\')
+                                 cell(r, 'rock_mae', 2), _f(r['cover'], 2), _f(r['width'], 1),
+                                 cell(r, 'spt')]) + ' \\\\')
         if r['method'] == 'gc':
             lines.append('\\midrule')
-    lines += ['\\bottomrule', '\\end{tabular}', '\\end{table*}']
+    lines += ['\\bottomrule', '\\end{tabular}}', '\\end{table*}']
     return '\n'.join(lines)
 
 
@@ -291,13 +294,14 @@ def example_figure(root, cfg, targets=(15.0, 35.0, 70.0, 140.0)):
                     ax.add_patch(plt.Rectangle((x, b * dz), 0.8, dz, color=CLASS_COLORS[col[b]], lw=0))
             ax.text(x + 0.4, -0.6, name if d is None else f'{name}\n{d:.0f} m', ha='center', va='bottom', fontsize=6)
             x += 1.0
-        for name, prob in ((LABEL[comp].replace(' (GC)', ''), p_cv[i]), ('SD-JEPA', p_nn[i])):
+        short = {'gc': 'GC', 'ik': 'IK', 'idw': 'IDW', 'nearest': 'NN', 'prior': 'Prior'}.get(comp, comp)
+        for name, prob in ((short, p_cv[i]), ('JEPA', p_nn[i])):
             cum = np.zeros(len(prob))
             for k in range(prob.shape[1]):
                 ax.barh(CENTRES, prob[:, k] * 0.8, left=x + cum * 0.8, height=dz, color=CLASS_COLORS[k], lw=0)
                 cum += prob[:, k]
             bs = float(Mx.brier(prob[None], truth[i][None])[0])
-            ax.text(x + 0.4, -0.6, f'{name.split()[0]}\nB={bs:.2f}', ha='center', va='bottom', fontsize=6)
+            ax.text(x + 0.4, -0.6, f'{name}\nB={bs:.2f}', ha='center', va='bottom', fontsize=6)
             x += 1.0
         ax.set_xlim(-0.1, x)
         ax.set_ylim(zmax, -2.2)

@@ -172,6 +172,96 @@ Queries per radius: 1305, 1305, 1305, 1305
 | SD-JEPA, no distance | 0.5291 | 0.5304 | 0.5300 | 0.5477 | 0.5486 | 0.5451 | 0.5284 | 0.5459 |
 | Supervised, no distance | 0.5315 | 0.5302 | 0.5303 | 0.5482 | 0.5486 | 0.5481 | 0.5289 | 0.5466 |
 
+### Learned attention bias (relative to a hole 1 m away, same depth; per head)
+```json
+{
+ "jepa_dist": {
+  "rel_bias_at_m": {
+   "10": [
+    -1.0089999437332153,
+    -0.7910000085830688,
+    -0.36399999260902405,
+    -0.3190000057220459
+   ],
+   "50": [
+    -3.640000104904175,
+    -2.9820001125335693,
+    -2.2200000286102295,
+    -1.1299999952316284
+   ],
+   "100": [
+    -5.348999977111816,
+    -4.418000221252441,
+    -3.7100000381469727,
+    -1.6059999465942383
+   ],
+   "200": [
+    -7.331999778747559,
+    -6.013999938964844,
+    -5.539000034332275,
+    -2.1019999980926514
+   ],
+   "500": [
+    -10.03600025177002,
+    -7.928999900817871,
+    -8.114999771118164,
+    -2.624000072479248
+   ],
+   "1000": [
+    -12.628000259399414,
+    -9.288000106811523,
+    -10.631999969482422,
+    -2.8359999656677246
+   ]
+  }
+ },
+ "sup_dist": {
+  "rel_bias_at_m": {
+   "10": [
+    -0.8980000019073486,
+    -0.625,
+    -0.09099999815225601,
+    -0.08299999684095383
+   ],
+   "50": [
+    -3.8540000915527344,
+    -3.4670000076293945,
+    -1.7949999570846558,
+    -0.9670000076293945
+   ],
+   "100": [
+    -5.892000198364258,
+    -5.498000144958496,
+    -3.1700000762939453,
+    -1.6399999856948853
+   ],
+   "200": [
+    -8.246999740600586,
+    -7.752999782562256,
+    -4.743000030517578,
+    -2.3949999809265137
+   ],
+   "500": [
+    -11.314000129699707,
+    -10.38700008392334,
+    -6.665999889373779,
+    -3.2869999408721924
+   ],
+   "1000": [
+    -13.937000274658203,
+    -12.107999801635742,
+    -8.095000267028809,
+    -3.8519999980926514
+   ]
+  }
+ }
+}
+```
+### Example queries (development test, fixed rule)
+```json
+[{"row": 669, "nn": 14.996779441833496, "left_m": 31.994239807128906, "right_m": 14.996779441833496}, {"row": 1678, "nn": 35.00631332397461, "left_m": 41.82864761352539, "right_m": 35.00631332397461}, {"row": 278, "nn": 69.48638153076172, "left_m": 69.48638153076172, "right_m": 94.46259307861328}, {"row": 786, "nn": 130.94113159179688, "left_m": 268.47760009765625, "right_m": 130.94113159179688}]
+```
+
 ## Confirmatory test (fresh pool, bracketed, r = 0)
 | Method | Brier ↓ | Log ↓ | Acc ↑ | F1 (9) ↑ | F1 (groups) ↑ | ECE ↓ | Contact F1 ↑ | Rock MAE (m) ↓ | Rock 90% cover | Rock width (m) | SPT RMSE ↓ |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -264,46 +354,46 @@ Queries per radius: 3220, 3220, 3220, 3220
 ### Test: exploratory paired comparisons (95% unadjusted)
 | Radius | A | B | Support | Skill of A | 95% CI | Projects A better/worse | Projects |
 |---|---|---|---|---|---|---|---|
-| r0 | SD-JEPA | Layer correlation (GC) | bracketed | +0.0763 | [+0.0663, +0.0862] | 686/191 | 877 |
-| r0 | SD-JEPA | Layer correlation (GC) | one-sided | +0.0644 | [+0.0556, +0.0729] | 716/244 | 960 |
-| r0 | SD-JEPA | SD-JEPA, no distance | bracketed | +0.1910 | [+0.1706, +0.2121] | 714/163 | 877 |
-| r0 | SD-JEPA | SD-JEPA, no distance | one-sided | +0.1363 | [+0.1198, +0.1522] | 684/276 | 960 |
-| r0 | SD-JEPA | Supervised control | bracketed | -0.0056 | [-0.0094, -0.0018] | 392/485 | 877 |
-| r0 | SD-JEPA | Supervised control | one-sided | -0.0005 | [-0.0038, +0.0028] | 470/490 | 960 |
-| r0 | Supervised control | Layer correlation (GC) | bracketed | +0.0815 | [+0.0716, +0.0911] | 695/182 | 877 |
-| r0 | Supervised control | Layer correlation (GC) | one-sided | +0.0648 | [+0.0562, +0.0734] | 705/255 | 960 |
-| r0 | Supervised control | Supervised, no distance | bracketed | +0.1989 | [+0.1782, +0.2196] | 710/167 | 877 |
-| r0 | Supervised control | Supervised, no distance | one-sided | +0.1381 | [+0.1217, +0.1539] | 696/264 | 960 |
-| r100 | SD-JEPA | Layer correlation (GC) | bracketed | +0.0739 | [+0.0662, +0.0817] | 680/197 | 877 |
-| r100 | SD-JEPA | Layer correlation (GC) | one-sided | +0.0718 | [+0.0649, +0.0792] | 709/251 | 960 |
-| r100 | SD-JEPA | SD-JEPA, no distance | bracketed | +0.0503 | [+0.0415, +0.0600] | 581/296 | 877 |
-| r100 | SD-JEPA | SD-JEPA, no distance | one-sided | +0.0444 | [+0.0359, +0.0529] | 600/360 | 960 |
-| r100 | SD-JEPA | Supervised control | bracketed | +0.0009 | [-0.0019, +0.0037] | 435/442 | 877 |
-| r100 | SD-JEPA | Supervised control | one-sided | -0.0001 | [-0.0024, +0.0022] | 477/483 | 960 |
-| r100 | Supervised control | Layer correlation (GC) | bracketed | +0.0730 | [+0.0654, +0.0809] | 673/204 | 877 |
-| r100 | Supervised control | Layer correlation (GC) | one-sided | +0.0720 | [+0.0650, +0.0796] | 699/261 | 960 |
-| r100 | Supervised control | Supervised, no distance | bracketed | +0.0501 | [+0.0409, +0.0605] | 567/310 | 877 |
-| r100 | Supervised control | Supervised, no distance | one-sided | +0.0442 | [+0.0352, +0.0531] | 591/369 | 960 |
-| r200 | SD-JEPA | Layer correlation (GC) | bracketed | +0.0811 | [+0.0732, +0.0889] | 677/200 | 877 |
-| r200 | SD-JEPA | Layer correlation (GC) | one-sided | +0.0828 | [+0.0758, +0.0900] | 735/225 | 960 |
-| r200 | SD-JEPA | SD-JEPA, no distance | bracketed | +0.0405 | [+0.0337, +0.0476] | 578/299 | 877 |
-| r200 | SD-JEPA | SD-JEPA, no distance | one-sided | +0.0351 | [+0.0285, +0.0417] | 592/368 | 960 |
-| r200 | SD-JEPA | Supervised control | bracketed | -0.0011 | [-0.0035, +0.0015] | 425/452 | 877 |
-| r200 | SD-JEPA | Supervised control | one-sided | -0.0013 | [-0.0035, +0.0010] | 496/464 | 960 |
-| r200 | Supervised control | Layer correlation (GC) | bracketed | +0.0821 | [+0.0739, +0.0901] | 674/203 | 877 |
-| r200 | Supervised control | Layer correlation (GC) | one-sided | +0.0840 | [+0.0767, +0.0913] | 729/231 | 960 |
-| r200 | Supervised control | Supervised, no distance | bracketed | +0.0419 | [+0.0351, +0.0493] | 559/318 | 877 |
-| r200 | Supervised control | Supervised, no distance | one-sided | +0.0354 | [+0.0290, +0.0420] | 586/374 | 960 |
-| r50 | SD-JEPA | Layer correlation (GC) | bracketed | +0.0758 | [+0.0678, +0.0838] | 704/173 | 877 |
-| r50 | SD-JEPA | Layer correlation (GC) | one-sided | +0.0633 | [+0.0553, +0.0712] | 703/257 | 960 |
-| r50 | SD-JEPA | SD-JEPA, no distance | bracketed | +0.0918 | [+0.0788, +0.1056] | 639/238 | 877 |
-| r50 | SD-JEPA | SD-JEPA, no distance | one-sided | +0.0747 | [+0.0624, +0.0872] | 635/325 | 960 |
-| r50 | SD-JEPA | Supervised control | bracketed | -0.0014 | [-0.0045, +0.0016] | 409/468 | 877 |
-| r50 | SD-JEPA | Supervised control | one-sided | +0.0002 | [-0.0025, +0.0029] | 489/471 | 960 |
-| r50 | Supervised control | Layer correlation (GC) | bracketed | +0.0771 | [+0.0692, +0.0852] | 692/185 | 877 |
-| r50 | Supervised control | Layer correlation (GC) | one-sided | +0.0632 | [+0.0549, +0.0711] | 687/273 | 960 |
-| r50 | Supervised control | Supervised, no distance | bracketed | +0.0953 | [+0.0819, +0.1097] | 620/257 | 877 |
-| r50 | Supervised control | Supervised, no distance | one-sided | +0.0746 | [+0.0624, +0.0872] | 645/315 | 960 |
+| 0 m | SD-JEPA | Layer correlation (GC) | bracketed | +0.0763 | [+0.0663, +0.0862] | 686/191 | 877 |
+| 0 m | SD-JEPA | Layer correlation (GC) | one-sided | +0.0644 | [+0.0556, +0.0729] | 716/244 | 960 |
+| 0 m | SD-JEPA | SD-JEPA, no distance | bracketed | +0.1910 | [+0.1706, +0.2121] | 714/163 | 877 |
+| 0 m | SD-JEPA | SD-JEPA, no distance | one-sided | +0.1363 | [+0.1198, +0.1522] | 684/276 | 960 |
+| 0 m | SD-JEPA | Supervised control | bracketed | -0.0056 | [-0.0094, -0.0018] | 392/485 | 877 |
+| 0 m | SD-JEPA | Supervised control | one-sided | -0.0005 | [-0.0038, +0.0028] | 470/490 | 960 |
+| 0 m | Supervised control | Layer correlation (GC) | bracketed | +0.0815 | [+0.0716, +0.0911] | 695/182 | 877 |
+| 0 m | Supervised control | Layer correlation (GC) | one-sided | +0.0648 | [+0.0562, +0.0734] | 705/255 | 960 |
+| 0 m | Supervised control | Supervised, no distance | bracketed | +0.1989 | [+0.1782, +0.2196] | 710/167 | 877 |
+| 0 m | Supervised control | Supervised, no distance | one-sided | +0.1381 | [+0.1217, +0.1539] | 696/264 | 960 |
+| 50 m | SD-JEPA | Layer correlation (GC) | bracketed | +0.0758 | [+0.0678, +0.0838] | 704/173 | 877 |
+| 50 m | SD-JEPA | Layer correlation (GC) | one-sided | +0.0633 | [+0.0553, +0.0712] | 703/257 | 960 |
+| 50 m | SD-JEPA | SD-JEPA, no distance | bracketed | +0.0918 | [+0.0788, +0.1056] | 639/238 | 877 |
+| 50 m | SD-JEPA | SD-JEPA, no distance | one-sided | +0.0747 | [+0.0624, +0.0872] | 635/325 | 960 |
+| 50 m | SD-JEPA | Supervised control | bracketed | -0.0014 | [-0.0045, +0.0016] | 409/468 | 877 |
+| 50 m | SD-JEPA | Supervised control | one-sided | +0.0002 | [-0.0025, +0.0029] | 489/471 | 960 |
+| 50 m | Supervised control | Layer correlation (GC) | bracketed | +0.0771 | [+0.0692, +0.0852] | 692/185 | 877 |
+| 50 m | Supervised control | Layer correlation (GC) | one-sided | +0.0632 | [+0.0549, +0.0711] | 687/273 | 960 |
+| 50 m | Supervised control | Supervised, no distance | bracketed | +0.0953 | [+0.0819, +0.1097] | 620/257 | 877 |
+| 50 m | Supervised control | Supervised, no distance | one-sided | +0.0746 | [+0.0624, +0.0872] | 645/315 | 960 |
+| 100 m | SD-JEPA | Layer correlation (GC) | bracketed | +0.0739 | [+0.0662, +0.0817] | 680/197 | 877 |
+| 100 m | SD-JEPA | Layer correlation (GC) | one-sided | +0.0718 | [+0.0649, +0.0792] | 709/251 | 960 |
+| 100 m | SD-JEPA | SD-JEPA, no distance | bracketed | +0.0503 | [+0.0415, +0.0600] | 581/296 | 877 |
+| 100 m | SD-JEPA | SD-JEPA, no distance | one-sided | +0.0444 | [+0.0359, +0.0529] | 600/360 | 960 |
+| 100 m | SD-JEPA | Supervised control | bracketed | +0.0009 | [-0.0019, +0.0037] | 435/442 | 877 |
+| 100 m | SD-JEPA | Supervised control | one-sided | -0.0001 | [-0.0024, +0.0022] | 477/483 | 960 |
+| 100 m | Supervised control | Layer correlation (GC) | bracketed | +0.0730 | [+0.0654, +0.0809] | 673/204 | 877 |
+| 100 m | Supervised control | Layer correlation (GC) | one-sided | +0.0720 | [+0.0650, +0.0796] | 699/261 | 960 |
+| 100 m | Supervised control | Supervised, no distance | bracketed | +0.0501 | [+0.0409, +0.0605] | 567/310 | 877 |
+| 100 m | Supervised control | Supervised, no distance | one-sided | +0.0442 | [+0.0352, +0.0531] | 591/369 | 960 |
+| 200 m | SD-JEPA | Layer correlation (GC) | bracketed | +0.0811 | [+0.0732, +0.0889] | 677/200 | 877 |
+| 200 m | SD-JEPA | Layer correlation (GC) | one-sided | +0.0828 | [+0.0758, +0.0900] | 735/225 | 960 |
+| 200 m | SD-JEPA | SD-JEPA, no distance | bracketed | +0.0405 | [+0.0337, +0.0476] | 578/299 | 877 |
+| 200 m | SD-JEPA | SD-JEPA, no distance | one-sided | +0.0351 | [+0.0285, +0.0417] | 592/368 | 960 |
+| 200 m | SD-JEPA | Supervised control | bracketed | -0.0011 | [-0.0035, +0.0015] | 425/452 | 877 |
+| 200 m | SD-JEPA | Supervised control | one-sided | -0.0013 | [-0.0035, +0.0010] | 496/464 | 960 |
+| 200 m | Supervised control | Layer correlation (GC) | bracketed | +0.0821 | [+0.0739, +0.0901] | 674/203 | 877 |
+| 200 m | Supervised control | Layer correlation (GC) | one-sided | +0.0840 | [+0.0767, +0.0913] | 729/231 | 960 |
+| 200 m | Supervised control | Supervised, no distance | bracketed | +0.0419 | [+0.0351, +0.0493] | 559/318 | 877 |
+| 200 m | Supervised control | Supervised, no distance | one-sided | +0.0354 | [+0.0290, +0.0420] | 586/374 | 960 |
 
 Seed sensitivity: {"H1": {"hi": 0.08260816467973497, "level": 0.975, "lo": 0.060008033254527346, "reps": 2000, "seeds_a": 3, "seeds_b": 1}, "H2": {"hi": 0.0020446744471490108, "level": 0.975, "lo": -0.011025241233910361, "reps": 2000, "seeds_a": 3, "seeds_b": 3}}
 

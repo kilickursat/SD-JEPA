@@ -7,7 +7,6 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
 \hypersetup{pdfauthor={Kursat Kilic},pdftitle={Predicting the log between boreholes}}
-\newcommand{\RESULT}[1]{\textcolor{red}{[#1]}}
 
 \title{Predicting the log between boreholes:\\[2pt]
 \large a pre-registered test of a spatial joint-embedding predictive architecture\\
@@ -61,6 +60,13 @@ layer correlation, and is the JEPA objective responsible for any gain?} The cont
   quality codes before any outcome was loaded, a frozen protocol, and a single test
   (Section~\ref{sec:protocol}). Negative results are reported as prominently as positive ones.
 \end{enumerate}
+
+\noindent The test supports the first half of the question and rejects the second. SD-JEPA improved the
+Brier score of the material profile by 7.6\% over the best conventional method, consistently across
+spacings, and was far better calibrated; but an identical network trained without the JEPA objective
+was at least as good, and the gain disappears when distance is removed from the attention. The
+conventional interpolators remained better for depth to rock and SPT blow counts
+(Section~\ref{sec:results}).
 
 % =====================================================================================
 \section{Related work}
@@ -295,8 +301,10 @@ test projects and a Bonferroni-adjusted two-sided 97.5\% percentile interval; a 
 if the lower limit exceeds zero. Seed sensitivity repeats the bootstrap with the three seeds of each
 neural model resampled in every draw (for H2 both models' seeds). All other comparisons are exploratory and carry unadjusted 95\% intervals.
 
-\paragraph{Compute and provenance.} All computation ran on Modal (CPU containers and L4 GPUs) under a
-pre-agreed cap of USD 10. Every stage is sealed with a SHA-256 manifest of its outputs and appended,
+\paragraph{Compute and provenance.} All computation ran on Modal (CPU containers and NVIDIA L4 GPUs)
+under a pre-agreed cap of USD 10. The 16 training runs took 17--18 minutes each. Everything up to and
+including training cost USD 4.62 according to the provider's hourly billing; development scoring, the
+freeze, the test stage and reporting added about USD 0.15 (container time at list prices). Every stage is sealed with a SHA-256 manifest of its outputs and appended,
 with its code revision, package versions, budget check and returned summary, to a ledger in the
 repository.
 
@@ -319,12 +327,31 @@ pool is project-disjoint and was never read during development, but it lies in t
 database and is more recent; transfer to other countries, logging conventions and sparser
 investigations is untested. The layer-correlation comparator is an algorithm, not a geologist: it
 cannot use regional geological knowledge, and a human interpreter could do better or worse. The JEPA
-target encodes the same log that supervision uses; no unlabeled logs were added.
+target encodes the same log that supervision uses; no unlabelled logs were added. All networks were
+still improving when training stopped at 10{,}000 steps, a limit set by the compute budget, so the
+absolute scores of both networks are likely conservative. The tuned layer-correlation comparator
+blends the aligned flank column with IDW indicators at a weight of 0.1, which reflects that a hard
+interpolated column is overconfident; the skill over pure IDW indicators or indicator kriging is
+larger (Table~\ref{tab:test}). Context sets are the 16 nearest of 64 stored candidates; thinning to
+200\,m can therefore leave fewer holes in dense areas, identically for all methods.
 
 \section{Data and code availability}
 KoreaGeoTechDB v1.0 is available under CC BY 4.0 (DOI 10.5281/zenodo.19777659). The code, protocol,
 configuration, tests, stage ledger and the scripts that produced every table and figure are in the
 SD-JEPA repository; each table states the sealed stage it was generated from.
+
+\appendix
+\section{Additional tables}\label{app:tables}
+Development results were produced before the freeze; the test tables are exploratory except for the
+Brier score of SD-JEPA, the supervised control and layer correlation on bracketed queries at $r=0$.
+
+\input{dev_val}
+\input{dev_devtest}
+\input{test_onesided}
+\input{test_radius}
+\input{test_devdist}
+\input{test_seeds}
+{\scriptsize\input{test_exploratory}}
 
 \bibliographystyle{unsrt}
 \begin{thebibliography}{99}

@@ -1,0 +1,19 @@
+Between two boreholes the ground is unobserved; in practice it is drawn by correlating layers, or
+estimated by distance weighting and kriging. We ask whether a model that learns from a national
+database predicts the complete log at an unobserved location better than these methods, and whether
+a self-supervised joint-embedding predictive (JEPA) objective is responsible for any gain. SD-JEPA is
+a transformer in which every 0.5\,m cell of the hidden column attends to every cell of up to 16
+neighbouring boreholes through a learned bias of horizontal offset and depth offset; it outputs
+calibrated material probabilities, a censored depth-to-rock distribution and SPT blow counts. We
+trained it on 154{,}003 logs of KoreaGeoTechDB and tested it once, under a protocol, settings and
+checkpoints frozen beforehand, on 10{,}521 boreholes from 960 projects that no stage of development
+had read. On the primary endpoint, the project-mean Brier score of the material profile at bracketed
+locations, SD-JEPA scored 0.414 against 0.448 for the comparator selected on validation (layer
+correlation blended with inverse-distance indicators): a skill of 7.6\% (97.5\% CI 6.5--8.8\%). The
+advantage held after removing all boreholes within 50--200\,m (7.4--8.1\%) and at one-sided
+locations (6.4\%), and the forecasts were better calibrated (expected calibration error 0.005 against
+0.037). The JEPA objective did not help: the identical network trained only with supervision on the
+same batches scored 0.412 (skill of SD-JEPA $-0.6$\%, CI $-1.0$ to $-0.1$\%), whereas removing distance
+from the attention bias cost 19\%. For depth to rock and SPT blow counts the conventional
+interpolators remained more accurate. The gain therefore comes from learned, distance-aware
+attention, not from the self-supervised objective.

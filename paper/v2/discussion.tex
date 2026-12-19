@@ -1,0 +1,39 @@
+\paragraph{What the network adds.} On ground it had never seen, a network that looks at the 16 nearest
+boreholes and learns how much to trust each depth of each one predicted the material profile 7.6\%
+better than the best tuned conventional interpolator, with far better calibrated probabilities. The
+learned attention prior resembles the weights of distance-based interpolation (Figure~\ref{fig:bias}),
+but it differs in three ways that classical estimators do not combine: several distance scales at once,
+an explicit dependence on depth offset, and weights that also depend on what the neighbouring logs
+contain. The ablation shows that the geometry is essential: the same network without distance lost
+about a fifth of its skill and fell behind kriging at short spacing.
+
+\paragraph{Why the JEPA objective did not help.} The confirmatory comparison with the supervised control
+was designed to attribute any gain to the self-supervised objective, and it attributes none. Three
+features of this setting plausibly explain it. First, every training log is fully labelled, so the
+target encoder sees the same information as the supervised heads and adds no data, whereas
+self-supervised objectives usually pay off when unlabelled data are plentiful and labels scarce. Second,
+both models were still improving at the end of training, and the JEPA model spent 30\% of its steps on
+the latent objective alone, so at equal compute it had 7{,}000 rather than 10{,}000 supervised steps.
+Third, the latent target of a column of nine material classes is a simple object compared with an
+image patch, leaving little to learn that supervision does not already teach. We report the result as
+a negative finding for this setting, not as evidence against latent prediction in general: with
+unlabelled logs from other databases, partially logged boreholes or other measurements (for example
+cone penetration tests) the balance may differ.
+
+\paragraph{Scalars.} The networks were less accurate than kriging and IDW for depth to rock and SPT
+blow counts, although they share the encoder that predicts the class profile well. The rock and SPT
+losses carried weights of 0.2, learning rates and checkpoints were selected by the total validation
+loss, which the class term dominates, the rock point
+forecast is the median of a censored hazard distribution, and the SPT forecast is the mean of a
+latent Gaussian fitted to refusal-censored values, which is biased upwards for exact tests below 50
+blows. Direct interpolation of the neighbours' values is a strong estimator for such smooth targets.
+Until these heads are improved, a practitioner would combine the network's class profile with
+geostatistical estimates of the scalars.
+
+\paragraph{Use in practice.} The output is a probability profile, not a single interpreted
+cross-section. It states, depth by depth, how likely each material is, and its calibration was checked
+on unseen projects, so low maximum probabilities flag where an interpretation rests on weak evidence
+and where an additional borehole would be most informative. A cross-section drawn by an engineer
+encodes knowledge the network does not have, such as regional geology, landforms or the drilling
+contractor's habits; our layer-correlation comparator is an algorithm, not a geologist, and a
+comparison with human interpretations on the same held-out boreholes is the natural next test.
