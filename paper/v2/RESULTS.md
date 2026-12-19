@@ -13,7 +13,7 @@
 | Supervised control | 0.447 | 0.880 | 0.670 | 0.676 | 0.787 | 0.006 | 0.556 | 3.84 | 0.92 | 18.7 | 0.733 |
 | SD-JEPA | 0.450 | 0.889 | 0.667 | 0.674 | 0.788 | 0.006 | 0.544 | 3.88 | 0.92 | 18.7 | 0.734 |
 
-2663 queries in 665 projects.
+2663 queries in 665 projects; depth to rock scored on 1529 queries with a known capped value; SPT on 13410 exact tests.
 
 ## Development test (exploratory, bracketed, r = 0)
 | Method | Brier ↓ | Log ↓ | Acc ↑ | F1 (9) ↑ | F1 (groups) ↑ | ECE ↓ | Contact F1 ↑ | Rock MAE (m) ↓ | Rock 90% cover | Rock width (m) | SPT RMSE ↓ |
@@ -28,7 +28,7 @@
 | Supervised control | 0.453 | 0.906 | 0.663 | 0.571 | 0.608 | 0.007 | 0.540 | 3.92 | 0.91 | 18.5 | 0.697 |
 | SD-JEPA | 0.456 | 0.917 | 0.663 | 0.573 | 0.608 | 0.011 | 0.530 | 3.94 | 0.90 | 18.6 | 0.705 |
 
-1305 queries in 345 projects.
+1305 queries in 345 projects; depth to rock scored on 768 queries with a known capped value; SPT on 7403 exact tests.
 
 ## Selections
 ```json
@@ -275,7 +275,7 @@ Queries per radius: 1305, 1305, 1305, 1305
 | Supervised control | 0.412 | 0.804 | 0.696 | 0.681 | 0.794 | 0.008 | 0.571 | 3.69 | 0.92 | 18.6 | 0.691 |
 | SD-JEPA | 0.414 | 0.809 | 0.694 | 0.683 | 0.795 | 0.005 | 0.561 | 3.72 | 0.92 | 18.7 | 0.695 |
 
-3220 queries in 878 projects.
+3220 queries in 878 projects; depth to rock scored on 1824 queries with a known capped value; SPT on 22295 exact tests.
 
 H1 (SD-JEPA vs gc): skill 0.0763, 97.5% CI [0.0648, 0.0877], supported=True
 H2 (SD-JEPA vs supervised control): skill -0.0056, 97.5% CI [-0.0101, -0.0013], supported=False
@@ -293,7 +293,7 @@ H2 (SD-JEPA vs supervised control): skill -0.0056, 97.5% CI [-0.0101, -0.0013], 
 | Supervised control | 0.462 | 0.919 | 0.656 | 0.615 | 0.729 | 0.012 | 0.536 | 4.49 | 0.88 | 18.5 | 0.820 |
 | SD-JEPA | 0.462 | 0.921 | 0.657 | 0.611 | 0.722 | 0.014 | 0.534 | 4.48 | 0.88 | 18.6 | 0.812 |
 
-2514 queries in 960 projects.
+2514 queries in 960 projects; depth to rock scored on 1346 queries with a known capped value; SPT on 16613 exact tests.
 
 ### Test: 2x2 ablation (Brier, r = 0)
 | Objective | Brk: distance | Brk: no distance | 1-s: distance | 1-s: no distance |

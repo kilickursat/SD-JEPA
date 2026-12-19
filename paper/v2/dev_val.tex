@@ -3,20 +3,21 @@
 \small
 \caption{Validation split, bracketed queries, no thinning.}
 \label{tab:val}
-\begin{tabular}{lrrrrrrrrrr}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrr}
 \toprule
-Method & Brier$\downarrow$ & Log$\downarrow$ & Acc$\uparrow$ & F1$_9\uparrow$ & F1$_{\mathrm{grp}}\uparrow$ & ECE$\downarrow$ & Contact F1$\uparrow$ & Rock MAE$\downarrow$ & Cover$_{90}$ & SPT RMSE$\downarrow$ \\
+Method & Brier$\downarrow$ & Log$\downarrow$ & Acc$\uparrow$ & F1$_9\uparrow$ & F1$_{\mathrm{grp}}\uparrow$ & ECE$\downarrow$ & Contact F1$\uparrow$ & Rock MAE$\downarrow$ & Cover$_{90}$ & Width$_{90}$ (m) & SPT RMSE$\downarrow$ \\
 \midrule
-Depth prior & 0.774 & 1.685 & 0.335 & 0.196 & 0.348 & 0.012 & 0.431 & 7.31 & 0.89 & 0.741 \\
-Nearest neighbour & 0.575 & 1.297 & 0.623 & 0.601 & 0.707 & 0.047 & 0.545 & 3.89 & 0.90 & 0.681 \\
-IDW indicators & 0.486 & 1.041 & 0.648 & 0.648 & 0.769 & 0.038 & 0.539 & 3.33 & 0.90 & \textbf{0.591} \\
-Indicator kriging & 0.481 & 1.034 & 0.652 & 0.656 & 0.772 & 0.051 & 0.545 & \textbf{3.27} & 0.92 & \textbf{0.591} \\
-Layer correlation (GC) & 0.478 & 1.019 & 0.652 & 0.652 & 0.776 & 0.028 & 0.545 & 3.50 & 0.90 & \textbf{0.591} \\
+Depth prior & 0.774 & 1.685 & 0.335 & 0.196 & 0.348 & 0.012 & 0.431 & 7.31 & 0.89 & 23.8 & 0.741 \\
+Nearest neighbour & 0.575 & 1.297 & 0.623 & 0.601 & 0.707 & 0.047 & 0.545 & 3.89 & 0.90 & 16.5 & 0.681 \\
+IDW indicators & 0.486 & 1.041 & 0.648 & 0.648 & 0.769 & 0.038 & 0.539 & 3.33 & 0.90 & 14.2 & \textbf{0.591} \\
+Indicator kriging & 0.481 & 1.034 & 0.652 & 0.656 & 0.772 & 0.051 & 0.545 & \textbf{3.27} & 0.92 & 14.7 & \textbf{0.591} \\
+Layer correlation (GC) & 0.478 & 1.019 & 0.652 & 0.652 & 0.776 & 0.028 & 0.545 & 3.50 & 0.90 & 15.4 & \textbf{0.591} \\
 \midrule
-Supervised, no distance & 0.529 & 1.054 & 0.593 & 0.613 & 0.736 & 0.013 & 0.484 & 4.81 & 0.91 & 0.791 \\
-SD-JEPA, no distance & 0.528 & 1.055 & 0.593 & 0.616 & 0.743 & 0.011 & 0.479 & 4.81 & 0.91 & 0.787 \\
-Supervised control & \textbf{0.447} & \textbf{0.880} & \textbf{0.670} & \textbf{0.676} & 0.787 & 0.006 & \textbf{0.556} & 3.84 & 0.92 & 0.733 \\
-SD-JEPA & 0.450 & 0.889 & 0.667 & 0.674 & \textbf{0.788} & \textbf{0.006} & 0.544 & 3.88 & 0.92 & 0.734 \\
+Supervised, no distance & 0.529 & 1.054 & 0.593 & 0.613 & 0.736 & 0.013 & 0.484 & 4.81 & 0.91 & 21.6 & 0.791 \\
+SD-JEPA, no distance & 0.528 & 1.055 & 0.593 & 0.616 & 0.743 & 0.011 & 0.479 & 4.81 & 0.91 & 21.4 & 0.787 \\
+Supervised control & \textbf{0.447} & \textbf{0.880} & \textbf{0.670} & \textbf{0.676} & 0.787 & 0.006 & \textbf{0.556} & 3.84 & 0.92 & 18.7 & 0.733 \\
+SD-JEPA & 0.450 & 0.889 & 0.667 & 0.674 & \textbf{0.788} & \textbf{0.006} & 0.544 & 3.88 & 0.92 & 18.7 & 0.734 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}

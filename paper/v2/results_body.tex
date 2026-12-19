@@ -104,10 +104,10 @@ hole within $r$ of the query. The supervised control (dotted) lies almost on SD-
 
 \subsection{Depth to rock and SPT}
 The networks did not improve the scalar targets (Table~\ref{tab:test}). The mean absolute error of the
-depth to rock (capped at 40\,m, on the bracketed queries where that capped value is known) was
+depth to rock (capped at 40\,m, on the 1{,}824 bracketed queries where that capped value is known) was
 3.72\,m for SD-JEPA against 3.14\,m for ordinary kriging and 3.16\,m for IDW, and SD-JEPA's 90\%
 split-conformal intervals were wider (18.7\,m against 14.2--15.4\,m) at the same coverage of 0.90--0.92.
-The SPT RMSE of $\log(1+N)$ on exact tests was 0.695 against 0.564 for IDW. The class profile of the
+The SPT RMSE of $\log(1+N)$ on 22{,}295 exact tests was 0.695 against 0.564 for IDW. The class profile of the
 networks is therefore the better forecast of \emph{what} lies at each depth, but a direct interpolation
 of the neighbours' rock depths and blow counts remains the better point estimate.
 
