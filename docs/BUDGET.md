@@ -43,3 +43,5 @@ reported per app (`sdjepa-v2`) and full hour, so the table records hourly totals
 |---|---|---:|---:|
 | 2026-12-18 10:00 | preflight ×3, smoke_gpu (L4), cohort, prepare, baselines, baselines-grid2 (start), train seed-0 sweep (8 × L4, most of it) | 1.4961 | 1.50 |
 | 2026-12-18 11:00 | train seed-0 tail, baselines-grid2, train seeds 1–2 (8 × L4) | 3.1270 | 4.62 |
+| 2026-12-19 05:00 | preflight ×5, develop, report ×5, freeze, test, paper ×3 | 0.1213 | 4.74 |
+| 2026-12-19 06:00 | preflight ×3, report ×3, paper ×3 (figure and layout passes) | not yet reported (worst-case bound 0.18) | — |
